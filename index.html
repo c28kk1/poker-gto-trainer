@@ -299,10 +299,10 @@ select:focus{border-color:var(--gold)}
     <div id="penaltyOverlay" style="display:none;position:fixed;inset:0;background:rgba(239,68,68,0.18);z-index:50;pointer-events:all;align-items:center;justify-content:center">
       <div style="font-family:'Playfair Display',serif;font-size:38px;color:#f87171;text-shadow:0 0 30px rgba(248,113,113,0.6)">+2s Penalty</div>
     </div>
-    <div class="table-wrap"><div class="table-outer"><div class="table-felt" id="tTableFelt">
-      <div class="pot-display"><div class="pot-label">Pot</div><div class="pot-amount" id="tPotDisplay"></div></div>
-      <div class="community-area" id="tCommunityArea"></div>
-      <div id="tSeatsContainer"></div>
+    <div class="table-wrap"><div class="table-outer"><div class="table-felt" id="ttableFelt">
+      <div class="pot-display"><div class="pot-label">Pot</div><div class="pot-amount" id="tpotDisplay"></div></div>
+      <div class="community-area" id="tcommunityArea"></div>
+      <div id="tseatsContainer"></div>
     </div></div></div>
     <!-- range practice in timed mode -->
     <div id="tRangeArea" style="display:none;text-align:center;padding:10px 20px">
@@ -311,14 +311,14 @@ select:focus{border-color:var(--gold)}
     </div>
     <div class="question-panel">
       <div class="scenario-box">
-        <div class="scenario-header"><div class="scenario-tag" id="tScenarioTag"></div></div>
-        <div class="scenario-text" id="tScenarioText"></div>
-        <div class="scenario-numbers" id="tScenarioNumbers"></div>
+        <div class="scenario-header"><div class="scenario-tag" id="tscenarioTag"></div></div>
+        <div class="scenario-text" id="tscenarioText"></div>
+        <div class="scenario-numbers" id="tscenarioNumbers"></div>
       </div>
-      <div class="answer-area" id="tAnswerArea">
-        <input class="answer-input" id="tAnswerInput" type="number" step="0.1" placeholder="Enter answer…" onkeydown="if(event.key==='Enter') submitTimedAnswer()">
-        <button class="submit-btn" id="tSubmitBtn" onclick="submitTimedAnswer()">Submit</button>
-        <div class="result-badge" id="tResultBadge"></div>
+      <div class="answer-area" id="tanswerArea">
+        <input class="answer-input" id="tanswerInput" type="number" step="0.1" placeholder="Enter answer…" onkeydown="if(event.key==='Enter') submitTimedAnswer()">
+        <button class="submit-btn" id="tsubmitBtn" onclick="submitTimedAnswer()">Submit</button>
+        <div class="result-badge" id="tresultBadge"></div>
       </div>
     </div>
   </div>
@@ -455,8 +455,8 @@ select:focus{border-color:var(--gold)}
 <script>
 // ── SUPABASE CONFIG ─────────────────────────────
 // Replace these two values after following the setup guide
-const SUPABASE_URL = 'https://qhiudijgxpjvposeslkk.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFoaXVkaWpneHBqdnBvc2VzbGtrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMxMDMxNTUsImV4cCI6MjA4ODY3OTE1NX0.sHbTxZGYCnGY7F6Mqe9lzo-q5SqY_AvqT5lSMNHkETY';
+const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+const SUPABASE_KEY = 'YOUR_SUPABASE_ANON_KEY';
 let sb=null;
 try{ sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY); }catch(e){}
 let currentUser=null;
@@ -671,30 +671,32 @@ const PF_SC=[
 function genPreflop(){
   pfQ=PF_SC[Math.floor(Math.random()*PF_SC.length)];
   ans=pfQ.correct;
+  const p=pfx();
   const h=[{rank:pfQ.hand[0],suit:pfQ.hSuits[0]},{rank:pfQ.hand[1],suit:pfQ.hSuits[1]||'♠'}];
-  buildTable(h,[],0,{numOpp:4,dealerIdx:2,actions:pfQ.acts},pfx());
+  buildTable(h,[],0,{numOpp:4,dealerIdx:2,actions:pfQ.acts},p);
   setQ('Preflop Decision',`You are dealt ${pfQ.hand[0]}${pfQ.hand[1]}${pfQ.suit} in the ${pfQ.pos}. ${pfQ.scene}`,[],'');
-  // option buttons
-  const aa=document.getElementById(pfx()+'answerArea');
-  aa.querySelector('.answer-input').style.display='none';
-  aa.querySelector('.submit-btn').style.display='none';
-  const old=document.getElementById(pfx()+'pfBtns'); if(old) old.remove();
+  const aa=document.getElementById(p+'answerArea');
+  if(!aa) return;
+  const inp=aa.querySelector('.answer-input'); if(inp) inp.style.display='none';
+  const sub=document.getElementById(p+'submitBtn'); if(sub) sub.style.display='none';
+  const btnId=p+'pfBtns';
+  const old=document.getElementById(btnId); if(old) old.remove();
   const div=document.createElement('div');
-  div.id=pfx()+'pfBtns'; div.style.cssText='display:flex;gap:9px;flex-wrap:wrap;flex:1';
+  div.id=btnId; div.style.cssText='display:flex;gap:9px;flex-wrap:wrap;flex:1';
   const fn=isTimed?'submitTPF':'submitPF';
   div.innerHTML=pfQ.opts.map((o,i)=>`<button class="submit-btn" style="flex:1;min-width:100px" onclick="${fn}(${i})">${o}</button>`).join('');
-  aa.insertBefore(div,document.getElementById(pfx()+'nextBtn'));
+  const nb=document.getElementById(p+'nextBtn');
+  if(nb) aa.insertBefore(div,nb); else aa.appendChild(div);
 }
 
 function pfx(){ return isTimed?'t':''; }
 
 function setQ(tag,text,nums,ph){
   const p=pfx();
-  const g=id=>document.getElementById(p+id);
-  const st=g('scenarioTag'); if(st) st.textContent=tag;
-  const sx=g('scenarioText'); if(sx) sx.textContent=text;
-  const sn=g('scenarioNumbers'); if(sn) sn.innerHTML=nums.map(n=>`<div class="num-badge"><div class="num-badge-label">${n.label}</div><div class="num-badge-value">${n.val}</div></div>`).join('');
-  const inp=g('answerInput'); if(inp) inp.placeholder=ph;
+  const st=document.getElementById(p+'scenarioTag'); if(st) st.textContent=tag;
+  const sx=document.getElementById(p+'scenarioText'); if(sx) sx.textContent=text;
+  const sn=document.getElementById(p+'scenarioNumbers'); if(sn) sn.innerHTML=nums.map(n=>`<div class="num-badge"><div class="num-badge-label">${n.label}</div><div class="num-badge-value">${n.val}</div></div>`).join('');
+  const inp=document.getElementById(p+'answerInput'); if(inp) inp.placeholder=ph;
 }
 
 // ── MODE CONTROL ─────────────────────────────────
@@ -708,11 +710,36 @@ const MODES={
 function startMode(m){ mode=m; isTimed=false; score={c:0,w:0,tot:0}; streak=[]; showScreen('trainer'); document.getElementById('modeLabel').textContent=MODES[m].label; updateUI(); newQ(); }
 function newQ(){
   const p=pfx();
-  ['resultBadge','nextBtn'].forEach(id=>{ const e=document.getElementById(p+id); if(e) e.style.display='none'; });
-  const ai=document.getElementById(p+'answerInput'); if(ai){ ai.value=''; ai.style.display=''; }
-  const sb2=document.getElementById(p+'submitBtn'); if(sb2) sb2.style.display='';
-  const old=document.getElementById(p+'pfBtns'); if(old) old.remove();
-  if(mode==='range'){ newTimedRangePractice(); return; }
+  // Clear result badge and next button
+  const rb=document.getElementById(p+'resultBadge'); if(rb) rb.style.display='none';
+  const nb=document.getElementById(p+'nextBtn'); if(nb) nb.style.display='none';
+  // Remove any injected button rows
+  [p+'pfBtns', 'tRpBtns'].forEach(id=>{ const e=document.getElementById(id); if(e) e.remove(); });
+
+  if(isTimed){
+    // Get the table-wrap element (3 levels up from felt)
+    const felt=document.getElementById('ttableFelt');
+    const tableWrap=felt ? felt.parentElement.parentElement : null;
+    const rangeArea=document.getElementById('tRangeArea');
+
+    if(mode==='range'){
+      if(tableWrap) tableWrap.style.display='none';
+      if(rangeArea) rangeArea.style.display='block';
+      newTimedRangePractice();
+    } else {
+      if(tableWrap) tableWrap.style.display='';
+      if(rangeArea) rangeArea.style.display='none';
+      // Show input and submit for numeric modes; genPreflop hides them itself
+      const ai=document.getElementById('tanswerInput'); if(ai){ ai.value=''; ai.style.display=''; }
+      const sb=document.getElementById('tsubmitBtn'); if(sb) sb.style.display='';
+      MODES[mode].gen();
+    }
+    return;
+  }
+
+  // Normal mode
+  const ai=document.getElementById('answerInput'); if(ai){ ai.value=''; ai.style.display=''; }
+  const sb=document.getElementById('submitBtn'); if(sb) sb.style.display='';
   MODES[mode].gen();
 }
 
@@ -738,7 +765,8 @@ function submitPF(idx){
 }
 
 function showRes(ok,text,pre){
-  const el=document.getElementById(pre+'resultBadge'); if(!el) return;
+  const elId = pre==='t' ? 'tresultBadge' : 'resultBadge';
+  const el=document.getElementById(elId); if(!el) return;
   el.style.display='inline-flex'; el.className='result-badge '+(ok?'correct-badge':'wrong-badge');
   el.textContent=(ok?'✓ Correct! ':'✗ Incorrect. ')+text;
 }
@@ -801,7 +829,7 @@ function tick(){
 
 function submitTimedAnswer(){
   if(tPenaltyActive) return;
-  const v=parseFloat(document.getElementById('tAnswerInput').value); if(isNaN(v)) return;
+  const v=parseFloat(document.getElementById('tanswerInput').value); if(isNaN(v)) return;
   processT(Math.abs(v-ans)<=5);
 }
 function submitTPF(idx){ if(tPenaltyActive) return; processT(idx===ans); document.querySelectorAll('#tpfBtns button').forEach(b=>b.disabled=true); }
@@ -812,60 +840,61 @@ function processT(ok){
   else{
     tScore.w++;
     tPenaltyActive=true;
-    const ov=document.getElementById('penaltyOverlay'); ov.style.display='flex';
-    const ai=document.getElementById('tAnswerInput'); if(ai) ai.disabled=true;
-    const sb2=document.getElementById('tSubmitBtn'); if(sb2) sb2.disabled=true;
-    setTimeout(()=>{ ov.style.display='none'; tPenaltyActive=false; if(ai) ai.disabled=false; if(sb2) sb2.disabled=false; },2000);
+    const ov=document.getElementById('penaltyOverlay'); if(ov) ov.style.display='flex';
+    const ai=document.getElementById('tanswerInput'); if(ai) ai.disabled=true;
+    const sb=document.getElementById('tsubmitBtn'); if(sb) sb.disabled=true;
+    setTimeout(()=>{
+      if(ov) ov.style.display='none';
+      tPenaltyActive=false;
+      if(ai) ai.disabled=false;
+      if(sb) sb.disabled=false;
+    }, 2000);
   }
   document.getElementById('timedCorrect').textContent=tScore.c;
   document.getElementById('timedWrong').textContent=tScore.w;
-  log(mode,ok); showRes(ok,'','t');
-  const delay=ok?500:2600;
+  log(mode, ok);
+  showRes(ok, '', 't');
+  const delay = ok ? 500 : 2600;
   setTimeout(()=>{
-    const rb=document.getElementById('tResultBadge'); if(rb) rb.style.display='none';
+    const rb=document.getElementById('tresultBadge'); if(rb) rb.style.display='none';
     pickTimedMode();
-    const ai=document.getElementById('tAnswerInput'); if(ai){ ai.value=''; ai.style.display=''; }
-    const sb2=document.getElementById('tSubmitBtn'); if(sb2) sb2.style.display='';
-    ['tpfBtns','tRpBtns'].forEach(id=>{ const e=document.getElementById(id); if(e) e.remove(); });
-    // restore table visibility for non-range modes
-    const ta=document.querySelector('#tTableFelt')?.parentElement?.parentElement;
-    const ra=document.getElementById('tRangeArea');
-    if(mode==='range'){ if(ta) ta.style.display='none'; if(ra) ra.style.display='block'; }
-    else{ if(ta) ta.style.display=''; if(ra) ra.style.display='none'; }
     newQ();
-  },delay);
+  }, delay);
 }
 
 function newTimedRangePractice(){
-  const ra=document.getElementById('tRangeArea');
-  const ta=document.querySelector('#tTableFelt')?.parentElement?.parentElement;
-  if(ra) ra.style.display='block'; if(ta) ta.style.display='none';
-  const i=Math.floor(Math.random()*13),j=Math.floor(Math.random()*13);
-  const ip=i===j,is=i<j&&Math.random()>0.4;
+  const i=Math.floor(Math.random()*13), j=Math.floor(Math.random()*13);
+  const ip=i===j, is=i<j&&Math.random()>0.4;
   const key=ip?`${RANKS[i]}${RANKS[i]}`:is?(i<j?`${RANKS[i]}${RANKS[j]}s`:`${RANKS[j]}${RANKS[i]}s`):(i<j?`${RANKS[i]}${RANKS[j]}o`:`${RANKS[j]}${RANKS[i]}o`);
-  const s1=SUITS[Math.floor(Math.random()*4)],s2=is?s1:(SUITS.find(x=>x!==s1)||'♠');
-  tRpHand={key,c1:{rank:RANKS[i],suit:s1},c2:{rank:RANKS[j],suit:s2}};
+  const s1=SUITS[Math.floor(Math.random()*4)], s2=is?s1:(SUITS.find(x=>x!==s1)||'♠');
+  tRpHand={key, c1:{rank:RANKS[i],suit:s1}, c2:{rank:RANKS[j],suit:s2}};
+
   document.getElementById('tRpBigCards').innerHTML=[tRpHand.c1,tRpHand.c2].map(c=>`<div class="big-card ${isRed(c.suit)?'red':'black'}"><div>${c.rank}</div><div style="font-size:18px">${c.suit}</div></div>`).join('');
   document.getElementById('tRpHandLabel').textContent=key+(ip?' (pair)':is?' (suited)':' (offsuit)');
-  const st=document.getElementById('tScenarioTag'); if(st) st.textContent='Range Practice';
-  const sx=document.getElementById('tScenarioText'); if(sx) sx.textContent=`You are dealt ${key}. Based on your range, what is the correct action?`;
-  const sn=document.getElementById('tScenarioNumbers'); if(sn) sn.innerHTML='';
-  const aa=document.getElementById('tAnswerArea');
+
+  // Set question text
+  document.getElementById('tscenarioTag').textContent='Range Practice';
+  document.getElementById('tscenarioText').textContent=`You are dealt ${key}. Based on your range, what is the correct action?`;
+  document.getElementById('tscenarioNumbers').innerHTML='';
+
+  // Hide number input and submit; inject action buttons
+  const ai=document.getElementById('tanswerInput'); if(ai) ai.style.display='none';
+  const sb=document.getElementById('tsubmitBtn'); if(sb) sb.style.display='none';
+
+  const aa=document.getElementById('tanswerArea');
   if(aa){
-    const ai=aa.querySelector('.answer-input'); if(ai) ai.style.display='none';
-    const sb2=aa.querySelector('#tSubmitBtn'); if(sb2) sb2.style.display='none';
     const old=document.getElementById('tRpBtns'); if(old) old.remove();
     const div=document.createElement('div');
     div.id='tRpBtns'; div.style.cssText='display:flex;gap:9px;flex-wrap:wrap;flex:1';
     div.innerHTML=`<button class="rp-btn rp-raise" onclick="submitTRP('raise')">🟡 Raise</button><button class="rp-btn rp-call" onclick="submitTRP('call')">🔵 Call</button><button class="rp-btn rp-fold" onclick="submitTRP('fold')">🔴 Fold</button>`;
-    const rb=document.getElementById('tResultBadge');
+    const rb=document.getElementById('tresultBadge');
     if(rb) aa.insertBefore(div,rb); else aa.appendChild(div);
   }
 }
 
 function endTimed(){
   isTimed=false;
-  const ta=document.querySelector('#tTableFelt')?.parentElement?.parentElement; if(ta) ta.style.display='';
+  const ta=document.querySelector('#ttableFelt')?.parentElement?.parentElement; if(ta) ta.style.display='';
   const ra=document.getElementById('tRangeArea'); if(ra) ra.style.display='none';
   document.getElementById('timedGame').style.display='none';
   document.getElementById('penaltyOverlay').style.display='none';
