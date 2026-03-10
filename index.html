@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GTO Trainer Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{--felt:#0d5c2e;--felt-light:#127a3c;--felt-dark:#083d1e;--rail:#6b3a1f;--rail-light:#8b4e2a;--gold:#c9a84c;--gold-light:#e8c97a;--red:#d63031;--dark:#0a0a0f;--darker:#050508;--panel:#111118;--panel2:#18181f;--border:rgba(201,168,76,0.25);--text:#e8e0d0;--muted:rgba(232,224,208,0.5)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--darker);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:999;opacity:0.4}
+#home{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;background:radial-gradient(ellipse at 50% 0%,rgba(13,92,46,0.3) 0%,transparent 70%),var(--darker)}
+.logo-area{text-align:center;margin-bottom:44px}
+.logo-area h1{font-family:'Playfair Display',serif;font-size:clamp(34px,6vw,68px);font-weight:900;background:linear-gradient(135deg,var(--gold-light) 0%,var(--gold) 50%,#a07830 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1;margin-bottom:10px}
+.logo-area p{font-family:'DM Mono',monospace;font-size:12px;letter-spacing:4px;text-transform:uppercase;color:var(--muted)}
+.diamond-divider{display:flex;align-items:center;gap:12px;margin:13px auto;width:fit-content}
+.diamond-divider::before{content:'';width:80px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+.diamond-divider::after{content:'';width:80px;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
+.diamond-divider span{color:var(--gold);font-size:10px}
+.mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:13px;max-width:880px;width:100%;margin-bottom:22px}
+.mode-card{background:linear-gradient(135deg,var(--panel) 0%,var(--panel2) 100%);border:1px solid var(--border);border-radius:16px;padding:24px 20px;cursor:pointer;transition:all 0.3s cubic-bezier(0.23,1,0.32,1);text-align:left;position:relative;overflow:hidden;animation:fadeInUp 0.5s cubic-bezier(0.23,1,0.32,1) both}
+.mode-card:nth-child(1){animation-delay:.08s}.mode-card:nth-child(2){animation-delay:.14s}.mode-card:nth-child(3){animation-delay:.2s}.mode-card:nth-child(4){animation-delay:.26s}.mode-card:nth-child(5){animation-delay:.32s}.mode-card:nth-child(6){animation-delay:.38s}.mode-card:nth-child(7){animation-delay:.44s}.mode-card:nth-child(8){animation-delay:.5s}
+.mode-card::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 80% 20%,rgba(201,168,76,0.08),transparent 60%);opacity:0;transition:opacity 0.3s}
+.mode-card:hover{transform:translateY(-4px);border-color:rgba(201,168,76,0.5);box-shadow:0 20px 60px rgba(0,0,0,0.5)}
+.mode-card:hover::before{opacity:1}
+.mode-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:12px}
+.mode-card h3{font-family:'Playfair Display',serif;font-size:18px;color:var(--gold-light);margin-bottom:6px}
+.mode-card p{font-size:13px;color:var(--muted);line-height:1.6}
+.mode-tag{display:inline-block;background:rgba(201,168,76,0.12);color:var(--gold);font-size:10px;letter-spacing:2px;text-transform:uppercase;padding:3px 8px;border-radius:4px;margin-top:9px;font-family:'DM Mono',monospace}
+.auth-banner{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 18px;margin-top:16px;max-width:880px;width:100%}
+.auth-banner p{font-size:13px;color:var(--muted);flex:1}
+.auth-btn{padding:8px 18px;border-radius:8px;border:1px solid var(--border);background:rgba(201,168,76,0.12);color:var(--gold);cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;transition:all 0.2s;white-space:nowrap}
+.auth-btn:hover{background:rgba(201,168,76,0.25);border-color:var(--gold)}
+.auth-btn.signed-in{background:rgba(74,222,128,0.12);color:#4ade80;border-color:rgba(74,222,128,0.3)}
+.top-bar{display:flex;align-items:center;justify-content:space-between;padding:13px 22px;background:var(--panel);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;flex-wrap:wrap;gap:10px}
+.top-bar-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.home-btn{display:flex;align-items:center;gap:8px;background:rgba(201,168,76,0.1);border:1px solid var(--border);color:var(--gold);padding:7px 14px;border-radius:8px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;transition:all 0.2s}
+.home-btn:hover{background:rgba(201,168,76,0.2);border-color:var(--gold)}
+.mode-label{font-family:'Playfair Display',serif;font-size:19px;color:var(--gold-light)}
+.score-pills{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{background:var(--panel2);border:1px solid var(--border);border-radius:20px;padding:5px 13px;font-family:'DM Mono',monospace;font-size:13px}
+.pill.correct{color:#4ade80;border-color:rgba(74,222,128,0.3)}.pill.wrong{color:#f87171;border-color:rgba(248,113,113,0.3)}.pill.total{color:var(--gold)}
+.streak-bar{display:flex;gap:3px;align-items:center}
+.streak-dot{width:8px;height:8px;border-radius:50%;background:var(--panel2);border:1px solid var(--border);transition:background 0.3s}
+.streak-dot.hit{background:#4ade80;border-color:#4ade80;box-shadow:0 0 6px rgba(74,222,128,0.5)}.streak-dot.miss{background:#f87171;border-color:#f87171}
+.help-btn{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:rgba(255,255,255,0.05);color:var(--muted);cursor:pointer;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;transition:all 0.2s}
+.help-btn:hover{background:rgba(201,168,76,0.15);color:var(--gold);border-color:var(--gold)}
+.timer-bar{display:flex;align-items:center;gap:12px;background:var(--panel2);border-bottom:1px solid var(--border);padding:8px 22px}
+.timer-display{font-family:'DM Mono',monospace;font-size:22px;color:var(--gold-light);min-width:70px}
+.timer-display.urgent{color:#f87171;animation:pulse-text 0.5s infinite}
+.timer-progress{flex:1;height:6px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden}
+.timer-fill{height:100%;background:linear-gradient(90deg,#22c55e,var(--gold));border-radius:3px;transition:width 1s linear}
+.timer-fill.urgent{background:linear-gradient(90deg,#f87171,#ef4444)}
+.timed-score{font-family:'DM Mono',monospace;font-size:14px;color:var(--muted)}
+.table-wrap{padding:16px;display:flex;justify-content:center}
+.table-outer{width:100%;max-width:860px;background:var(--rail);border-radius:200px;padding:11px;box-shadow:0 30px 80px rgba(0,0,0,0.8),inset 0 2px 4px rgba(255,255,255,0.1),0 0 0 3px var(--rail-light),0 0 0 6px #3d1f08}
+.table-felt{background:radial-gradient(ellipse at 50% 40%,var(--felt-light) 0%,var(--felt) 40%,var(--felt-dark) 100%);border-radius:180px;height:370px;position:relative;overflow:visible}
+.community-area{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;gap:8px;align-items:center}
+.pot-display{position:absolute;top:calc(50% - 70px);left:50%;transform:translateX(-50%);text-align:center}
+.pot-label{font-family:'DM Mono',monospace;font-size:11px;color:rgba(255,255,255,0.5);letter-spacing:2px;text-transform:uppercase}
+.pot-amount{font-family:'Playfair Display',serif;font-size:21px;color:var(--gold-light);text-shadow:0 0 20px rgba(201,168,76,0.4)}
+.card{width:50px;height:72px;background:white;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:17px;box-shadow:0 4px 12px rgba(0,0,0,0.4);animation:cardFlip 0.4s cubic-bezier(0.23,1,0.32,1) both;position:relative;overflow:hidden}
+.card.red{color:var(--red)}.card.black{color:#1a1a2e}
+.card.face-down{background:linear-gradient(135deg,#1e3a5f 0%,#0f1f3d 50%,#1e3a5f 100%)}
+.card.face-down::before{content:'';position:absolute;inset:3px;border:1px solid rgba(255,255,255,0.15);border-radius:4px;background:repeating-linear-gradient(45deg,transparent,transparent 4px,rgba(255,255,255,0.03) 4px,rgba(255,255,255,0.03) 5px)}
+.card-rank{line-height:1}.card-suit{font-size:11px;line-height:1}
+.card:nth-child(1){animation-delay:0ms}.card:nth-child(2){animation-delay:60ms}.card:nth-child(3){animation-delay:120ms}.card:nth-child(4){animation-delay:180ms}.card:nth-child(5){animation-delay:240ms}
+.seat{position:absolute;display:flex;flex-direction:column;align-items:center;gap:5px;transform:translate(-50%,-50%)}
+.seat-cards{display:flex;gap:4px}
+.seat-info{background:rgba(0,0,0,0.65);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:5px 11px;text-align:center;min-width:84px}
+.seat-name{font-size:11px;color:var(--gold-light);font-weight:600;letter-spacing:0.5px}
+.seat-stack{font-family:'DM Mono',monospace;font-size:12px;color:#86efac}
+.seat-action{font-size:10px;letter-spacing:1px;text-transform:uppercase;padding:2px 6px;border-radius:4px;font-weight:600}
+.action-fold{color:#f87171;background:rgba(248,113,113,0.15)}.action-call{color:#60a5fa;background:rgba(96,165,250,0.15)}.action-raise{color:#fbbf24;background:rgba(251,191,36,0.15)}.action-check{color:#86efac;background:rgba(134,239,172,0.15)}.action-bet{color:#c084fc;background:rgba(192,132,252,0.15)}
+.dealer-btn{width:22px;height:22px;background:linear-gradient(135deg,var(--gold-light),var(--gold));color:var(--dark);border-radius:50%;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.4);position:absolute;top:-10px;right:-10px}
+.seat-1{bottom:-44px;left:50%}.seat-2{bottom:-26px;left:26%}.seat-3{bottom:-26px;left:74%}
+.seat-4{top:50%;left:7%}.seat-5{top:50%;left:93%}
+.seat-6{top:-6px;left:28%}.seat-7{top:-6px;left:50%}.seat-8{top:-6px;left:72%}
+.question-panel{max-width:860px;margin:0 auto;padding:0 16px 16px}
+.scenario-box{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:13px}
+.scenario-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:13px}
+.scenario-tag{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);background:rgba(201,168,76,0.1);padding:4px 10px;border-radius:4px}
+.scenario-text{font-size:16px;line-height:1.65;color:var(--text)}
+.scenario-numbers{display:flex;gap:13px;flex-wrap:wrap;margin-top:13px}
+.num-badge{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:9px 14px;text-align:center}
+.num-badge-label{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-family:'DM Mono',monospace}
+.num-badge-value{font-family:'Playfair Display',serif;font-size:20px;color:var(--gold-light)}
+.answer-area{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.answer-input{flex:1;min-width:140px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-family:'DM Mono',monospace;font-size:17px;color:var(--text);outline:none;transition:border-color 0.2s}
+.answer-input:focus{border-color:var(--gold)}
+.answer-input::placeholder{color:var(--muted);font-size:13px}
+.submit-btn{background:linear-gradient(135deg,#16a34a,#15803d);color:white;border:none;border-radius:8px;padding:10px 20px;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap}
+.submit-btn:hover{background:linear-gradient(135deg,#22c55e,#16a34a);transform:translateY(-1px)}
+.submit-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+.next-btn{background:linear-gradient(135deg,rgba(201,168,76,0.2),rgba(201,168,76,0.1));color:var(--gold);border:1px solid var(--border);border-radius:8px;padding:10px 20px;font-family:'DM Sans',sans-serif;font-size:15px;cursor:pointer;transition:all 0.2s;display:none}
+.next-btn:hover{background:rgba(201,168,76,0.25);border-color:var(--gold)}
+.result-badge{padding:8px 14px;border-radius:8px;font-weight:600;font-size:14px;display:none}
+.result-badge.correct-badge{background:rgba(74,222,128,0.15);color:#4ade80;border:1px solid rgba(74,222,128,0.3)}
+.result-badge.wrong-badge{background:rgba(248,113,113,0.15);color:#f87171;border:1px solid rgba(248,113,113,0.3)}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);backdrop-filter:blur(8px);z-index:1000;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.open{display:flex}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:28px;max-width:620px;width:100%;max-height:85vh;overflow-y:auto;position:relative}
+.modal h2{font-family:'Playfair Display',serif;font-size:23px;color:var(--gold-light);margin-bottom:8px}
+.modal-close{position:absolute;top:16px;right:16px;background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--muted);width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;transition:all 0.2s}
+.modal-close:hover{background:rgba(248,113,113,0.15);color:#f87171}
+.help-section{margin-top:16px}
+.help-section h3{color:var(--gold);font-size:13px;letter-spacing:1px;text-transform:uppercase;font-family:'DM Mono',monospace;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:5px}
+.help-formula{background:var(--panel2);border:1px solid var(--border);border-left:3px solid var(--gold);border-radius:0 8px 8px 0;padding:10px 14px;font-family:'DM Mono',monospace;font-size:13px;color:var(--gold-light);margin:8px 0}
+.help-text{font-size:14px;color:var(--muted);line-height:1.7}
+.help-example{background:rgba(13,92,46,0.2);border:1px solid rgba(34,197,94,0.2);border-radius:8px;padding:11px;margin-top:8px;font-size:13px;color:#86efac;font-family:'DM Mono',monospace}
+.stats-wrap{max-width:900px;margin:0 auto;padding:18px}
+.stats-header{display:flex;gap:9px;margin-bottom:18px;flex-wrap:wrap}
+.stats-tab{padding:8px 15px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--muted);cursor:pointer;font-size:13px;transition:all 0.2s}
+.stats-tab.active{background:rgba(201,168,76,0.15);border-color:var(--gold);color:var(--gold-light)}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:13px;margin-bottom:22px}
+.stat-card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;text-align:center}
+.stat-card-label{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.stat-card-value{font-family:'Playfair Display',serif;font-size:27px;color:var(--gold-light)}
+.chart-box{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px}
+.chart-box h3{font-family:'Playfair Display',serif;font-size:17px;color:var(--gold-light);margin-bottom:14px}
+.timed-choice{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+.timed-choice-btn{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px 26px;cursor:pointer;transition:all 0.2s;font-size:15px;color:var(--text)}
+.timed-choice-btn:hover{border-color:var(--gold);background:rgba(201,168,76,0.1);color:var(--gold-light)}
+.timed-choice-btn span{display:block;font-family:'Playfair Display',serif;font-size:30px;color:var(--gold-light);margin-bottom:4px}
+.timed-result-wrap{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:28px;margin:20px auto;max-width:440px;text-align:center;display:none}
+.timed-final-score{font-family:'Playfair Display',serif;font-size:54px;color:var(--gold-light)}
+.range-grid-wrap{padding:16px;display:flex;flex-direction:column;align-items:center}
+.range-controls{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-bottom:16px}
+.range-btn{padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;transition:all 0.2s}
+.range-btn:hover,.range-btn.active{background:rgba(201,168,76,0.15);border-color:var(--gold);color:var(--gold)}
+.range-btn.raise-mode{background:rgba(251,191,36,0.1);border-color:rgba(251,191,36,0.3);color:#fbbf24}
+.range-btn.call-mode{background:rgba(96,165,250,0.1);border-color:rgba(96,165,250,0.3);color:#60a5fa}
+.range-btn.fold-mode{background:rgba(248,113,113,0.1);border-color:rgba(248,113,113,0.3);color:#f87171}
+.range-matrix{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;width:min(590px,95vw)}
+.range-cell{aspect-ratio:1;border-radius:3px;background:var(--panel2);border:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:clamp(6px,1.3vw,11px);font-family:'DM Mono',monospace;cursor:pointer;transition:all 0.12s;user-select:none;color:var(--muted)}
+.range-cell:hover{border-color:rgba(255,255,255,0.3);color:var(--text)}
+.range-cell.suited{color:#60a5fa}.range-cell.pair{color:var(--gold-light);background:rgba(201,168,76,0.05)}
+.range-cell.sel-raise{background:rgba(251,191,36,0.35);border-color:rgba(251,191,36,0.6);color:#fbbf24}
+.range-cell.sel-call{background:rgba(96,165,250,0.35);border-color:rgba(96,165,250,0.6);color:#93c5fd}
+.range-cell.sel-fold{background:rgba(248,113,113,0.2);border-color:rgba(248,113,113,0.4);color:#fca5a5}
+.range-legend{display:flex;gap:13px;margin-top:13px;flex-wrap:wrap;justify-content:center}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.legend-dot{width:11px;height:11px;border-radius:3px}
+.range-stats{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:13px 20px;margin-top:13px;display:flex;gap:20px;flex-wrap:wrap;justify-content:center}
+.range-stat{text-align:center}
+.range-stat-label{font-size:10px;letter-spacing:2px;color:var(--muted);font-family:'DM Mono',monospace;text-transform:uppercase}
+.range-stat-value{font-family:'Playfair Display',serif;font-size:23px;color:var(--gold-light)}
+.preset-row{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:13px}
+.preset-btn{padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;font-size:13px;transition:all 0.2s}
+.preset-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.preset-save-row{display:flex;gap:9px;align-items:center;margin-top:12px;max-width:520px;width:100%}
+.preset-save-row input{flex:1;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:9px 13px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none}
+.preset-save-row input:focus{border-color:var(--gold)}
+.rp-wrap{max-width:860px;margin:0 auto;padding:0 16px 16px}
+.rp-preset-row{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.rp-preset-row label{font-size:13px;color:var(--muted)}
+select{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;outline:none;cursor:pointer}
+select:focus{border-color:var(--gold)}
+.big-cards{display:flex;gap:12px;justify-content:center;margin:18px 0}
+.big-card{width:78px;height:110px;border-radius:10px;background:white;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:27px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.5)}
+.big-card.red{color:var(--red)}.big-card.black{color:#1a1a2e}
+.rp-btns{display:flex;gap:13px;justify-content:center;flex-wrap:wrap;margin-top:13px}
+.rp-btn{padding:13px 30px;border-radius:10px;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;transition:all 0.2s}
+.rp-raise{background:linear-gradient(135deg,#b45309,#92400e);color:#fbbf24}
+.rp-call{background:linear-gradient(135deg,#1d4ed8,#1e3a8a);color:#93c5fd}
+.rp-fold{background:linear-gradient(135deg,#991b1b,#7f1d1d);color:#fca5a5}
+.rp-btn:hover{transform:translateY(-2px);filter:brightness(1.15)}
+.rp-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+.preflop-tabs{display:flex;gap:7px;padding:16px 16px 0;flex-wrap:wrap}
+.preflop-tab{padding:7px 14px;border-radius:8px 8px 0 0;border:1px solid var(--border);border-bottom:none;background:var(--panel2);color:var(--muted);cursor:pointer;font-size:13px;transition:all 0.2s}
+.preflop-tab.active{background:var(--panel);color:var(--gold-light)}
+.preflop-content{background:var(--panel);border:1px solid var(--border);border-radius:0 12px 12px 12px;margin:0 16px 16px;padding:20px;overflow-x:auto}
+.preflop-table{width:100%;border-collapse:collapse;font-size:13px}
+.preflop-table th{background:var(--panel2);padding:9px 11px;text-align:left;color:var(--gold);font-family:'DM Mono',monospace;font-size:11px;letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid var(--border)}
+.preflop-table td{padding:9px 11px;border-bottom:1px solid rgba(255,255,255,0.05);color:var(--text)}
+.preflop-table tr:hover td{background:rgba(255,255,255,0.03)}
+.hand-tag{background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:2px 7px;font-family:'DM Mono',monospace;font-size:12px;color:var(--gold-light);white-space:nowrap}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes cardFlip{0%{transform:rotateY(90deg) scale(0.8);opacity:0}100%{transform:rotateY(0) scale(1);opacity:1}}
+@keyframes pulse-text{0%,100%{opacity:1}50%{opacity:0.5}}
+@media(max-width:600px){.table-felt{height:270px}.card{width:34px;height:50px;font-size:11px}.card-suit{font-size:9px}.seat-8{display:none}}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home">
+  <div class="logo-area">
+    <h1>GTO Trainer Pro</h1>
+    <div class="diamond-divider"><span>◆</span></div>
+    <p>Master Game Theory Optimal Play</p>
+  </div>
+  <div class="mode-grid">
+    <div class="mode-card" onclick="startMode('potOdds')"><div class="mode-icon" style="background:rgba(96,165,250,0.15)">🎯</div><h3>Pot Odds</h3><p>Calculate minimum equity to profitably call. The table reflects the real bet scenario.</p><div class="mode-tag">Fundamental</div></div>
+    <div class="mode-card" onclick="startMode('ev')"><div class="mode-icon" style="background:rgba(251,191,36,0.15)">📊</div><h3>Expected Value</h3><p>Real hand + board shown. Calculate EV of the bet you're facing.</p><div class="mode-tag">Core Concept</div></div>
+    <div class="mode-card" onclick="startMode('outs')"><div class="mode-icon" style="background:rgba(34,197,94,0.15)">🃏</div><h3>Outs & 4-2 Rule</h3><p>You're dealt an actual draw hand on a matching board. Count outs and estimate equity.</p><div class="mode-tag">Post-Flop</div></div>
+    <div class="mode-card" onclick="startMode('preflop')"><div class="mode-icon" style="background:rgba(192,132,252,0.15)">♠️</div><h3>Preflop Decisions</h3><p>You're seated, dealt your cards, and the table action plays out around you.</p><div class="mode-tag">Pre-Flop</div></div>
+    <div class="mode-card" onclick="showScreen('timedChallenge')"><div class="mode-icon" style="background:rgba(248,113,113,0.15)">⏱️</div><h3>Timed Challenge</h3><p>Race the clock — how many can you get right in 1, 2.5, or 5 minutes?</p><div class="mode-tag">Challenge</div></div>
+    <div class="mode-card" onclick="showScreen('statsScreen')"><div class="mode-icon" style="background:rgba(201,168,76,0.15)">📈</div><h3>My Stats</h3><p>Accuracy graphs by topic over 1D, 1W, 1M, 1Y. Synced to your account.</p><div class="mode-tag">Progress</div></div>
+    <div class="mode-card" onclick="showPreflopCharts()"><div class="mode-icon" style="background:rgba(99,102,241,0.15)">📋</div><h3>Preflop Charts</h3><p>Reference opening, 3-bet, and calling ranges for all positions.</p><div class="mode-tag">Reference</div></div>
+    <div class="mode-card" onclick="showScreen('rangeBuilder')"><div class="mode-icon" style="background:rgba(20,184,166,0.15)">🔥</div><h3>Range Builder</h3><p>Build hand ranges visually. Save presets and practice against them.</p><div class="mode-tag">Tool</div></div>
+  </div>
+  <div class="auth-banner" id="authBanner">
+    <p id="authBannerText">Sign in with Google to save progress, stats, and ranges across devices.</p>
+    <button class="auth-btn" id="authBannerBtn" onclick="handleAuth()">Sign in with Google</button>
+  </div>
+</div>
+
+<!-- TRAINER -->
+<div id="trainer" style="display:none;flex-direction:column">
+  <div class="top-bar">
+    <div class="top-bar-left">
+      <button class="home-btn" onclick="exitTrainer()">← Home</button>
+      <span class="mode-label" id="modeLabel"></span>
+      <button class="help-btn" onclick="openHelp()">?</button>
+    </div>
+    <div class="score-pills">
+      <div class="streak-bar" id="streakBar"></div>
+      <div class="pill correct">✓ <span id="scoreCorrect">0</span></div>
+      <div class="pill wrong">✗ <span id="scoreWrong">0</span></div>
+      <div class="pill total">/ <span id="scoreTotal">0</span></div>
+    </div>
+  </div>
+  <div class="table-wrap"><div class="table-outer"><div class="table-felt" id="tableFelt">
+    <div class="pot-display"><div class="pot-label">Pot</div><div class="pot-amount" id="potDisplay"></div></div>
+    <div class="community-area" id="communityArea"></div>
+    <div id="seatsContainer"></div>
+  </div></div></div>
+  <div class="question-panel">
+    <div class="scenario-box">
+      <div class="scenario-header"><div class="scenario-tag" id="scenarioTag"></div><button class="help-btn" onclick="openHelp()">?</button></div>
+      <div class="scenario-text" id="scenarioText"></div>
+      <div class="scenario-numbers" id="scenarioNumbers"></div>
+    </div>
+    <div class="answer-area" id="answerArea">
+      <input class="answer-input" id="answerInput" type="number" step="0.1" placeholder="Enter your answer…" onkeydown="if(event.key==='Enter') submitAnswer()">
+      <button class="submit-btn" id="submitBtn" onclick="submitAnswer()">Submit</button>
+      <button class="next-btn" id="nextBtn" onclick="nextQuestion()">Next Hand →</button>
+      <div class="result-badge" id="resultBadge"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TIMED CHALLENGE -->
+<div id="timedChallenge" style="display:none;flex-direction:column">
+  <div class="top-bar"><button class="home-btn" onclick="exitTrainer()">← Home</button><span class="mode-label">Timed Challenge</span></div>
+  <div id="timedPicker" style="text-align:center;padding:48px 20px">
+    <div style="font-family:'Playfair Display',serif;font-size:22px;color:var(--gold-light);margin-bottom:10px">Choose your time limit</div>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:10px">Answer as many GTO questions as possible before time runs out.</p>
+    <div class="timed-choice">
+      <div class="timed-choice-btn" onclick="startTimed(60)"><span>1:00</span>Speed Round</div>
+      <div class="timed-choice-btn" onclick="startTimed(150)"><span>2:30</span>Standard</div>
+      <div class="timed-choice-btn" onclick="startTimed(300)"><span>5:00</span>Extended</div>
+    </div>
+  </div>
+  <div id="timedGame" style="display:none;flex-direction:column">
+    <div class="timer-bar">
+      <div class="timer-display" id="timerDisplay">0:00</div>
+      <div class="timer-progress"><div class="timer-fill" id="timerFill" style="width:100%"></div></div>
+      <div class="timed-score">✓ <span id="timedCorrect">0</span> &nbsp; ✗ <span id="timedWrong">0</span></div>
+    </div>
+    <div class="table-wrap"><div class="table-outer"><div class="table-felt" id="tTableFelt">
+      <div class="pot-display"><div class="pot-label">Pot</div><div class="pot-amount" id="tPotDisplay"></div></div>
+      <div class="community-area" id="tCommunityArea"></div>
+      <div id="tSeatsContainer"></div>
+    </div></div></div>
+    <div class="question-panel">
+      <div class="scenario-box">
+        <div class="scenario-header"><div class="scenario-tag" id="tScenarioTag"></div></div>
+        <div class="scenario-text" id="tScenarioText"></div>
+        <div class="scenario-numbers" id="tScenarioNumbers"></div>
+      </div>
+      <div class="answer-area" id="tAnswerArea">
+        <input class="answer-input" id="tAnswerInput" type="number" step="0.1" placeholder="Enter answer…" onkeydown="if(event.key==='Enter') submitTimedAnswer()">
+        <button class="submit-btn" onclick="submitTimedAnswer()">Submit</button>
+        <div class="result-badge" id="tResultBadge"></div>
+      </div>
+    </div>
+  </div>
+  <div class="timed-result-wrap" id="timedResult">
+    <div style="color:var(--muted);font-family:'DM Mono',monospace;font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-bottom:8px">Final Score</div>
+    <div class="timed-final-score" id="timedFinalScore">0</div>
+    <div style="color:var(--muted);margin-top:6px;font-size:14px" id="timedFinalDetail"></div>
+    <button class="submit-btn" style="margin-top:18px" onclick="resetTimed()">Try Again</button>
+  </div>
+</div>
+
+<!-- STATS -->
+<div id="statsScreen" style="display:none;flex-direction:column">
+  <div class="top-bar"><button class="home-btn" onclick="showScreen('home')">← Home</button><span class="mode-label">My Stats</span></div>
+  <div class="stats-wrap">
+    <div class="stats-header">
+      <div class="stats-tab active" onclick="renderStats('1D',this)">Today</div>
+      <div class="stats-tab" onclick="renderStats('1W',this)">1 Week</div>
+      <div class="stats-tab" onclick="renderStats('1M',this)">1 Month</div>
+      <div class="stats-tab" onclick="renderStats('1Y',this)">1 Year</div>
+    </div>
+    <div class="stats-grid" id="statsGrid"></div>
+    <div class="chart-box"><h3>Accuracy Over Time</h3><canvas id="statsChart" height="200"></canvas></div>
+    <div class="chart-box"><h3>Accuracy by Topic</h3><canvas id="topicChart" height="160"></canvas></div>
+    <div style="color:var(--muted);font-size:13px;margin-top:4px;text-align:center" id="statsSignInNote"></div>
+  </div>
+</div>
+
+<!-- RANGE BUILDER -->
+<div id="rangeBuilder" style="display:none;flex-direction:column">
+  <div class="top-bar">
+    <button class="home-btn" onclick="showScreen('home')">← Home</button>
+    <span class="mode-label">Range Builder</span>
+    <button class="submit-btn" style="padding:7px 13px;font-size:13px" onclick="showScreen('rangePractice')">▶ Practice Range</button>
+    <div class="pill total" id="rangePct">0% of hands</div>
+  </div>
+  <div class="range-grid-wrap">
+    <div class="range-controls">
+      <button class="range-btn raise-mode active" id="btnRaise" onclick="setRangeMode('raise')">🟡 Raise</button>
+      <button class="range-btn call-mode" id="btnCall" onclick="setRangeMode('call')">🔵 Call</button>
+      <button class="range-btn fold-mode" id="btnFold" onclick="setRangeMode('fold')">🔴 Fold</button>
+      <button class="range-btn" onclick="clearRange()">✕ Clear All</button>
+    </div>
+    <div class="range-matrix" id="rangeMatrix"></div>
+    <div class="range-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(251,191,36,0.6)"></div>Raise</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(96,165,250,0.5)"></div>Call</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(248,113,113,0.4)"></div>Fold</div>
+      <div class="legend-item" style="color:var(--gold)">s=suited</div>
+      <div class="legend-item" style="color:var(--muted)">o=offsuit</div>
+    </div>
+    <div class="range-stats">
+      <div class="range-stat"><div class="range-stat-label">Raise</div><div class="range-stat-value" id="statRaise">0</div></div>
+      <div class="range-stat"><div class="range-stat-label">Call</div><div class="range-stat-value" id="statCall">0</div></div>
+      <div class="range-stat"><div class="range-stat-label">Total</div><div class="range-stat-value" id="statTotal">0</div></div>
+      <div class="range-stat"><div class="range-stat-label">% of Hands</div><div class="range-stat-value" id="statPct">0%</div></div>
+    </div>
+    <div class="preset-save-row">
+      <input id="presetNameInput" placeholder="Name this range preset…">
+      <button class="submit-btn" style="padding:9px 15px;font-size:13px" onclick="savePreset()">Save Preset</button>
+    </div>
+    <div class="preset-row" id="presetControls"></div>
+  </div>
+</div>
+
+<!-- RANGE PRACTICE -->
+<div id="rangePractice" style="display:none;flex-direction:column">
+  <div class="top-bar">
+    <button class="home-btn" onclick="showScreen('rangeBuilder')">← Builder</button>
+    <span class="mode-label">Range Practice</span>
+    <div class="score-pills">
+      <div class="pill correct">✓ <span id="rpCorrect">0</span></div>
+      <div class="pill wrong">✗ <span id="rpWrong">0</span></div>
+    </div>
+  </div>
+  <div class="rp-wrap">
+    <div class="rp-preset-row">
+      <label>Using preset:</label>
+      <select id="rpPresetSelect" onchange="rpLoadPreset()"></select>
+    </div>
+    <div class="scenario-box">
+      <div class="scenario-tag" style="margin-bottom:12px">Range Practice</div>
+      <div class="scenario-text" id="rpScenarioText">You are dealt a hand. Based on your saved range, what is the correct action?</div>
+    </div>
+    <div style="text-align:center">
+      <div class="big-cards" id="rpBigCards"></div>
+      <div style="color:var(--muted);font-size:13px;margin-bottom:6px" id="rpHandLabel"></div>
+    </div>
+    <div class="rp-btns">
+      <button class="rp-btn rp-raise" onclick="rpSubmit('raise')">🟡 Raise / Open</button>
+      <button class="rp-btn rp-call" onclick="rpSubmit('call')">🔵 Call</button>
+      <button class="rp-btn rp-fold" onclick="rpSubmit('fold')">🔴 Fold</button>
+    </div>
+    <div style="text-align:center;margin-top:14px">
+      <div class="result-badge" id="rpResult"></div>
+      <button class="next-btn" id="rpNextBtn" style="margin-top:10px" onclick="rpNextHand()">Next Hand →</button>
+    </div>
+  </div>
+</div>
+
+<!-- PREFLOP CHARTS -->
+<div id="preflopScreen" style="display:none;flex-direction:column">
+  <div class="top-bar"><button class="home-btn" onclick="showScreen('home')">← Home</button><span class="mode-label">Preflop Charts</span></div>
+  <div class="preflop-tabs" id="preflopTabs"></div>
+  <div class="preflop-content" id="preflopContent"></div>
+</div>
+
+<!-- HELP MODAL -->
+<div class="modal-overlay" id="helpModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeHelp()">✕</button>
+    <h2 id="helpTitle"></h2>
+    <div id="helpBody"></div>
+  </div>
+</div>
+
+<!-- SAVE CONFIRM -->
+<div class="modal-overlay" id="saveModal">
+  <div class="modal" style="max-width:340px;text-align:center">
+    <button class="modal-close" onclick="document.getElementById('saveModal').classList.remove('open')">✕</button>
+    <h2>Preset Saved!</h2>
+    <p style="color:var(--muted);margin-top:10px;font-size:14px" id="saveMsg"></p>
+    <button class="submit-btn" style="margin-top:16px" onclick="document.getElementById('saveModal').classList.remove('open')">OK</button>
+  </div>
+</div>
+
+<script>
+// ── SUPABASE CONFIG ─────────────────────────────
+// Replace these two values after following the setup guide
+const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+const SUPABASE_KEY = 'YOUR_SUPABASE_ANON_KEY';
+let sb=null;
+try{ sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY); }catch(e){}
+let currentUser=null;
+
+async function initAuth(){
+  if(!sb) return;
+  try{
+    const {data:{session}}=await sb.auth.getSession();
+    if(session?.user) onSignIn(session.user);
+    sb.auth.onAuthStateChange((_,session)=>{ if(session?.user) onSignIn(session.user); else onSignOut(); });
+  }catch(e){}
+}
+async function handleAuth(){
+  if(currentUser){ await sb?.auth.signOut(); return; }
+  if(!sb||SUPABASE_URL.includes('YOUR_')){ alert('Supabase not configured yet.\nFollow the GitHub+Supabase setup guide, add your URL and key, then upload to GitHub Pages.'); return; }
+  await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.href}});
+}
+function onSignIn(u){ currentUser=u; document.getElementById('authBannerText').textContent=`Signed in as ${u.email}`; const b=document.getElementById('authBannerBtn'); b.textContent='Sign Out'; b.className='auth-btn signed-in'; loadRemoteData(); }
+function onSignOut(){ currentUser=null; document.getElementById('authBannerText').textContent='Sign in with Google to save progress across devices.'; document.getElementById('authBannerBtn').className='auth-btn'; document.getElementById('authBannerBtn').textContent='Sign in with Google'; }
+
+// ── LOCAL STORAGE ───────────────────────────────
+function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+function getLog(){ return lsGet('gto_log')||[]; }
+function addLog(entry){ const l=getLog(); l.push(entry); if(l.length>3000) l.splice(0,l.length-3000); lsSet('gto_log',l); }
+function getPresets(){ return lsGet('gto_presets')||[]; }
+function setPresets(p){ lsSet('gto_presets',p); }
+
+// ── CLOUD SYNC ──────────────────────────────────
+async function persistToCloud(){
+  if(!sb||!currentUser) return;
+  try{
+    await sb.from('user_stats').upsert({user_id:currentUser.id,email:currentUser.email,stats:getLog(),ranges:getPresets(),updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  }catch(e){}
+}
+async function loadRemoteData(){
+  if(!sb||!currentUser) return;
+  try{
+    const {data}=await sb.from('user_stats').select('*').eq('user_id',currentUser.id).single();
+    if(data){ if(Array.isArray(data.stats)) lsSet('gto_log',data.stats); if(Array.isArray(data.ranges)) lsSet('gto_presets',data.ranges); }
+  }catch(e){}
+}
+let cloudTimer=null;
+function scheduleSync(){ clearTimeout(cloudTimer); cloudTimer=setTimeout(persistToCloud,6000); }
+
+// ── CARDS ───────────────────────────────────────
+const RANKS=['A','K','Q','J','T','9','8','7','6','5','4','3','2'];
+const SUITS=['♠','♥','♦','♣']; const RED=['♥','♦'];
+const PNAMES=['Alex','Jordan','Sam','Morgan','Riley','Casey'];
+const POSNS=['UTG','UTG+1','MP','HJ','CO','BTN','SB','BB'];
+function rnd(){ return {rank:RANKS[Math.floor(Math.random()*13)],suit:SUITS[Math.floor(Math.random()*4)]}; }
+function isRed(s){ return RED.includes(s); }
+function cardHTML(c,d=0){ return `<div class="card ${isRed(c.suit)?'red':'black'}" style="animation-delay:${d}ms"><div class="card-rank">${c.rank}</div><div class="card-suit">${c.suit}</div></div>`; }
+function fd(d=0){ return `<div class="card face-down" style="animation-delay:${d}ms"></div>`; }
+
+// ── TABLE ───────────────────────────────────────
+const SEATCLS=['seat-1','seat-2','seat-3','seat-4','seat-5','seat-6','seat-7','seat-8'];
+function buildTable(heroCards,community,pot,opts={},pfx=''){
+  const ce=document.getElementById(pfx+'communityArea');
+  const pe=document.getElementById(pfx+'potDisplay');
+  const se=document.getElementById(pfx+'seatsContainer');
+  if(!ce) return;
+  ce.innerHTML=community.map((c,i)=>cardHTML(c,i*80)).join('');
+  pe.textContent=pot>0?'$'+pot:'';
+  se.innerHTML='';
+  const {numOpp=4,dealerIdx=1,actions=[]}=opts;
+  for(let i=0;i<=numOpp;i++){
+    const hero=i===0;
+    const stack=hero?200+Math.floor(Math.random()*800):50+Math.floor(Math.random()*500);
+    const name=hero?'You (Hero)':PNAMES[(i-1)%PNAMES.length];
+    const pos=POSNS[i%POSNS.length];
+    let actHTML='';
+    if(!hero){
+      const a=actions[i-1]||{cls:'action-fold',label:'Fold'};
+      const extra=(a.label==='Raise'||a.label==='Bet')&&a.amount?` $${a.amount}`:'';
+      actHTML=`<div class="seat-action ${a.cls}">${a.label}${extra}</div>`;
+    }
+    const cards=hero?heroCards.map((c,j)=>cardHTML(c,j*80)).join(''):fd(0)+fd(60);
+    const db=i===dealerIdx?'<div class="dealer-btn">D</div>':'';
+    const el=document.createElement('div');
+    el.className=`seat ${SEATCLS[i]}`;
+    el.innerHTML=`<div class="seat-cards">${cards}</div><div class="seat-info"><div class="seat-name">${name} · ${pos}</div><div class="seat-stack">$${stack}</div>${actHTML}</div>${db}`;
+    se.appendChild(el);
+  }
+}
+
+// ── DRAW HAND MAKERS (correlated visuals) ───────
+function pickUniq(used,pool){ let r; do{ r=pool[Math.floor(Math.random()*pool.length)]; }while(used.includes(r)); return r; }
+function anyS(){ return SUITS[Math.floor(Math.random()*4)]; }
+
+function makeFlushdraw(){
+  const s=SUITS[Math.floor(Math.random()*4)]; const other=SUITS.find(x=>x!==s);
+  const ur=[]; const pick=()=>{ const r=pickUniq(ur,RANKS); ur.push(r); return r; };
+  const h1={rank:pick(),suit:s},h2={rank:pick(),suit:other};
+  const b1={rank:pick(),suit:s},b2={rank:pick(),suit:s},b3={rank:pick(),suit:other};
+  return {hero:[h1,h2],board:[b1,b2,b3],outs:9,draw:'Flush draw',street:'flop'};
+}
+function makeOESD(){
+  const si=3+Math.floor(Math.random()*7);
+  const h1={rank:RANKS[si],suit:anyS()},h2={rank:RANKS[si+1]||'2',suit:anyS()};
+  const b1={rank:RANKS[si-1]||'3',suit:anyS()},b2={rank:RANKS[si+2]||'2',suit:anyS()},b3={rank:RANKS[8],suit:anyS()};
+  return {hero:[h1,h2],board:[b1,b2,b3],outs:8,draw:'Open-ended straight draw',street:'flop'};
+}
+function makeGutshot(){
+  const si=3+Math.floor(Math.random()*7);
+  const h1={rank:RANKS[si],suit:anyS()},h2={rank:RANKS[si+1]||'2',suit:anyS()};
+  const b1={rank:RANKS[si-1]||'3',suit:anyS()},b2={rank:RANKS[Math.min(si+3,12)],suit:anyS()},b3={rank:RANKS[10],suit:anyS()};
+  return {hero:[h1,h2],board:[b1,b2,b3],outs:4,draw:'Gutshot straight draw',street:'flop'};
+}
+function makeOvercards(){
+  const pairs=[['A','K'],['A','Q'],['K','Q']]; const [r1,r2]=pairs[Math.floor(Math.random()*3)];
+  const low=RANKS.slice(8);
+  const b1r=pickUniq([],low),b2r=pickUniq([b1r],low),b3r=pickUniq([b1r,b2r],low);
+  return {hero:[{rank:r1,suit:anyS()},{rank:r2,suit:anyS()}],board:[{rank:b1r,suit:anyS()},{rank:b2r,suit:anyS()},{rank:b3r,suit:anyS()}],outs:6,draw:'Two overcards',street:'flop'};
+}
+function makeFDTurn(){ const d=makeFlushdraw(); d.board.push({rank:RANKS[Math.floor(Math.random()*13)],suit:SUITS.find(x=>x!==d.board[0].suit)||'♠'}); d.street='turn'; return d; }
+function makeOESDTurn(){ const d=makeOESD(); d.board.push({rank:RANKS[Math.floor(Math.random()*13)],suit:anyS()}); d.street='turn'; d.outs=8; return d; }
+
+const DRAW_TYPES=[
+  {make:makeFlushdraw},{make:makeOESD},{make:makeGutshot},
+  {make:makeOvercards},{make:makeFDTurn},{make:makeOESDTurn}
+];
+
+// ── STATE ────────────────────────────────────────
+let mode=null,ans=0,score={c:0,w:0,tot:0},streak=[],pfQ=null,isTimed=false;
+
+// ── GENERATORS ──────────────────────────────────
+function genPotOdds(){
+  const pot=20+Math.floor(Math.random()*280); const call=5+Math.floor(Math.random()*Math.floor(pot*0.75));
+  ans=parseFloat(((call/(pot+call))*100).toFixed(1));
+  const ri=1+Math.floor(Math.random()*4);
+  const acts=[1,2,3,4].map(i=>i===ri?{cls:'action-raise',label:'Raise',amount:call}:{cls:'action-fold',label:'Fold'});
+  buildTable([rnd(),rnd()],[rnd(),rnd(),rnd()],pot,{numOpp:4,dealerIdx:1,actions:acts},pfx());
+  setQ('Pot Odds',`Villain raises to $${pot+call} total (you must call $${call}). The pot before their raise was $${pot}. What minimum equity % do you need to profitably call?`,
+    [{label:'Pot Size',val:'$'+pot},{label:'Call Amount',val:'$'+call},{label:'Pot If You Call',val:'$'+(pot+call)}],'Enter % e.g. 33.3');
+}
+
+function genEV(){
+  const win=50+Math.floor(Math.random()*250); const lose=20+Math.floor(Math.random()*120);
+  const pct=25+Math.floor(Math.random()*55); const p=pct/100;
+  ans=parseFloat(((p*win)-((1-p)*lose)).toFixed(1));
+  const existPot=win-lose>0?win-lose:win;
+  const acts=[{cls:'action-bet',label:'Bet',amount:lose},{cls:'action-check',label:'Check'},{cls:'action-fold',label:'Fold'},{cls:'action-check',label:'Check'}];
+  buildTable([rnd(),rnd()],[rnd(),rnd(),rnd()],existPot,{numOpp:4,dealerIdx:2,actions:acts},pfx());
+  setQ('Expected Value',`Villain bets $${lose} into a $${existPot} pot. You estimate you win ${pct}% of the time. If you win you collect $${win} total; if you lose you lose $${lose}. What is the EV of calling?`,
+    [{label:'Win Amount',val:'$'+win},{label:'Lose Amount',val:'$'+lose},{label:'Win Probability',val:pct+'%'}],'Enter EV e.g. 24.5 or -12');
+}
+
+function genOuts(){
+  const dt=DRAW_TYPES[Math.floor(Math.random()*DRAW_TYPES.length)];
+  const h=dt.make(); const str=h.street||'flop'; const mult=str==='flop'?4:2;
+  ans=h.outs*mult;
+  const acts=[{cls:'action-check',label:'Check'},{cls:'action-check',label:'Check'},{cls:'action-bet',label:'Bet',amount:20}];
+  buildTable(h.hero,h.board,0,{numOpp:3,dealerIdx:3,actions:acts},pfx());
+  setQ(`4-2 Rule · ${str.charAt(0).toUpperCase()+str.slice(1)}`,
+    `Look at YOUR hand and the board. You have a ${h.draw} on the ${str}. Using the 4-2 rule, what is your approximate equity %?`,
+    [{label:'Your Draw',val:h.draw},{label:'Outs',val:h.outs+''},{label:'Multiplier',val:'×'+mult}],'Enter % e.g. 36');
+}
+
+const PF_SC=[
+  {pos:'UTG',hand:['A','K'],suit:'o',hSuits:['♠','♥'],scene:'Everyone behind you at a 6-max table. First to act.',acts:[{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'}],opts:['Open Raise 3x','Limp','Fold'],correct:0},
+  {pos:'BTN',hand:['Q','J'],suit:'s',hSuits:['♥','♥'],scene:'CO opened to 3x. All folds to BTN.',acts:[{cls:'action-raise',label:'Raise',amount:9},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'}],opts:['Call / 3-Bet','Fold','Limp'],correct:0},
+  {pos:'BB', hand:['7','2'],suit:'o',hSuits:['♣','♦'],scene:'BTN opened 3x. SB folded. You are in the BB.',acts:[{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-raise',label:'Raise',amount:9},{cls:'action-fold',label:'Fold'}],opts:['Fold','Call','3-Bet'],correct:0},
+  {pos:'SB', hand:['A','5'],suit:'s',hSuits:['♦','♦'],scene:'Everyone folded to the SB.',acts:[{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'}],opts:['Raise 3x','Limp','Fold'],correct:0},
+  {pos:'CO', hand:['T','T'],suit: '',hSuits:['♠','♥'],scene:'UTG raised 3x. All folded to CO.',acts:[{cls:'action-raise',label:'Raise',amount:9},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'}],opts:['Call / 3-Bet','Fold','Limp'],correct:0},
+  {pos:'HJ', hand:['7','6'],suit:'s',hSuits:['♣','♣'],scene:'Folds to you in HJ at 6-max.',acts:[{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'}],opts:['Open 2.5x','Fold','Limp'],correct:0},
+  {pos:'UTG',hand:['2','2'],suit: '',hSuits:['♠','♦'],scene:'9-handed full ring. First to act. 100bb deep.',acts:[{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'}],opts:['Fold','Open Raise','Limp'],correct:1},
+  {pos:'BB', hand:['A','Q'],suit:'o',hSuits:['♠','♦'],scene:'BTN minraises to 2x. SB folds. You are in the BB.',acts:[{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-raise',label:'Raise',amount:6}],opts:['3-Bet','Call','Fold'],correct:0},
+  {pos:'BTN',hand:['A','2'],suit:'s',hSuits:['♠','♠'],scene:'HJ opens 3x. CO folds. Action on BTN.',acts:[{cls:'action-raise',label:'Raise',amount:9},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'}],opts:['Call / 3-Bet','Fold','Check'],correct:0},
+  {pos:'SB', hand:['K','5'],suit:'s',hSuits:['♣','♣'],scene:'Folds around. SB vs BB heads-up.',acts:[{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'},{cls:'action-fold',label:'Fold'}],opts:['Raise 3x or Fold','Limp','Call'],correct:0},
+];
+
+function genPreflop(){
+  pfQ=PF_SC[Math.floor(Math.random()*PF_SC.length)];
+  ans=pfQ.correct;
+  const h=[{rank:pfQ.hand[0],suit:pfQ.hSuits[0]},{rank:pfQ.hand[1],suit:pfQ.hSuits[1]||'♠'}];
+  buildTable(h,[],0,{numOpp:4,dealerIdx:2,actions:pfQ.acts},pfx());
+  setQ('Preflop Decision',`You are dealt ${pfQ.hand[0]}${pfQ.hand[1]}${pfQ.suit} in the ${pfQ.pos}. ${pfQ.scene}`,[],'');
+  // option buttons
+  const aa=document.getElementById(pfx()+'answerArea');
+  aa.querySelector('.answer-input').style.display='none';
+  aa.querySelector('.submit-btn').style.display='none';
+  const old=document.getElementById(pfx()+'pfBtns'); if(old) old.remove();
+  const div=document.createElement('div');
+  div.id=pfx()+'pfBtns'; div.style.cssText='display:flex;gap:9px;flex-wrap:wrap;flex:1';
+  const fn=isTimed?'submitTPF':'submitPF';
+  div.innerHTML=pfQ.opts.map((o,i)=>`<button class="submit-btn" style="flex:1;min-width:100px" onclick="${fn}(${i})">${o}</button>`).join('');
+  aa.insertBefore(div,document.getElementById(pfx()+'nextBtn'));
+}
+
+function pfx(){ return isTimed?'t':''; }
+
+function setQ(tag,text,nums,ph){
+  const p=pfx();
+  const g=id=>document.getElementById(p+id);
+  const st=g('scenarioTag'); if(st) st.textContent=tag;
+  const sx=g('scenarioText'); if(sx) sx.textContent=text;
+  const sn=g('scenarioNumbers'); if(sn) sn.innerHTML=nums.map(n=>`<div class="num-badge"><div class="num-badge-label">${n.label}</div><div class="num-badge-value">${n.val}</div></div>`).join('');
+  const inp=g('answerInput'); if(inp) inp.placeholder=ph;
+}
+
+// ── MODE CONTROL ─────────────────────────────────
+const MODES={
+  potOdds:{label:'Pot Odds',gen:genPotOdds,hk:'potOdds'},
+  ev:{label:'Expected Value',gen:genEV,hk:'ev'},
+  outs:{label:'4-2 Rule',gen:genOuts,hk:'outs'},
+  preflop:{label:'Preflop',gen:genPreflop,hk:'preflop'},
+};
+
+function startMode(m){ mode=m; isTimed=false; score={c:0,w:0,tot:0}; streak=[]; showScreen('trainer'); document.getElementById('modeLabel').textContent=MODES[m].label; updateUI(); newQ(); }
+function newQ(){
+  const p=pfx();
+  ['resultBadge','nextBtn'].forEach(id=>{ const e=document.getElementById(p+id); if(e) e.style.display='none'; });
+  const ai=document.getElementById(p+'answerInput'); if(ai){ ai.value=''; ai.style.display=''; }
+  const sb2=document.getElementById(p+'submitBtn'); if(sb2) sb2.style.display='';
+  const old=document.getElementById(p+'pfBtns'); if(old) old.remove();
+  MODES[mode].gen();
+}
+
+function submitAnswer(){
+  const v=parseFloat(document.getElementById('answerInput').value); if(isNaN(v)) return;
+  score.tot++; const ok=Math.abs(v-ans)<=5;
+  if(ok) score.c++; else score.w++;
+  streak.push(ok); if(streak.length>10) streak.shift();
+  updateUI(); log(mode,ok);
+  showRes(ok,`Answer ≈ ${ans}`,'');
+  document.getElementById('nextBtn').style.display='inline-flex';
+  document.getElementById('submitBtn').style.display='none';
+}
+
+function submitPF(idx){
+  score.tot++; const ok=idx===ans;
+  if(ok) score.c++; else score.w++;
+  streak.push(ok); if(streak.length>10) streak.shift();
+  updateUI(); log(mode,ok);
+  showRes(ok,`Best: ${pfQ.opts[pfQ.correct]}`,'');
+  document.querySelectorAll('#pfBtns button').forEach(b=>b.disabled=true);
+  document.getElementById('nextBtn').style.display='inline-flex';
+}
+
+function showRes(ok,text,pre){
+  const el=document.getElementById(pre+'resultBadge'); if(!el) return;
+  el.style.display='inline-flex'; el.className='result-badge '+(ok?'correct-badge':'wrong-badge');
+  el.textContent=(ok?'✓ Correct! ':'✗ Incorrect. ')+text;
+}
+function nextQuestion(){ newQ(); }
+function updateUI(){
+  document.getElementById('scoreCorrect').textContent=score.c;
+  document.getElementById('scoreWrong').textContent=score.w;
+  document.getElementById('scoreTotal').textContent=score.tot;
+  document.getElementById('streakBar').innerHTML=streak.map(h=>`<div class="streak-dot ${h?'hit':'miss'}"></div>`).join('');
+}
+function exitTrainer(){ scheduleSync(); showScreen('home'); mode=null; isTimed=false; }
+
+// ── LOGGING ──────────────────────────────────────
+function log(m,ok){ addLog({mode:m,correct:ok,ts:Date.now()}); scheduleSync(); }
+
+// ── TIMED CHALLENGE ──────────────────────────────
+let tInterval=null,tLeft=0,tTotal=0,tScore={c:0,w:0};
+
+function startTimed(secs){
+  tLeft=secs; tTotal=secs; tScore={c:0,w:0};
+  document.getElementById('timedPicker').style.display='none';
+  document.getElementById('timedResult').style.display='none';
+  document.getElementById('timedGame').style.display='flex';
+  document.getElementById('timedGame').style.flexDirection='column';
+  ['timedCorrect','timedWrong'].forEach(id=>document.getElementById(id).textContent='0');
+  isTimed=true;
+  mode=['potOdds','ev','outs','preflop'][Math.floor(Math.random()*4)];
+  newQ(); tick(); tInterval=setInterval(tick,1000);
+}
+
+function tick(){
+  const d=document.getElementById('timerDisplay'); const f=document.getElementById('timerFill');
+  if(!d) return;
+  const m=Math.floor(tLeft/60),s=tLeft%60;
+  d.textContent=`${m}:${s.toString().padStart(2,'0')}`;
+  f.style.width=((tLeft/tTotal)*100)+'%';
+  const urg=tLeft<=15; d.className='timer-display'+(urg?' urgent':''); f.className='timer-fill'+(urg?' urgent':'');
+  if(tLeft<=0){ clearInterval(tInterval); endTimed(); return; } tLeft--;
+}
+
+function submitTimedAnswer(){
+  const v=parseFloat(document.getElementById('tAnswerInput').value); if(isNaN(v)) return;
+  processT(Math.abs(v-ans)<=5);
+}
+function submitTPF(idx){ processT(idx===ans); document.querySelectorAll('#tpfBtns button').forEach(b=>b.disabled=true); }
+
+function processT(ok){
+  if(ok) tScore.c++; else tScore.w++;
+  document.getElementById('timedCorrect').textContent=tScore.c;
+  document.getElementById('timedWrong').textContent=tScore.w;
+  log(mode,ok); showRes(ok,'','t');
+  setTimeout(()=>{
+    document.getElementById('tResultBadge').style.display='none';
+    mode=['potOdds','ev','outs','preflop'][Math.floor(Math.random()*4)];
+    const ai=document.getElementById('tAnswerInput'); if(ai){ ai.value=''; ai.style.display=''; }
+    const sb2=document.getElementById('tSubmitBtn'); if(sb2) sb2.style.display='';
+    const old=document.getElementById('tpfBtns'); if(old) old.remove();
+    newQ();
+  },600);
+}
+
+function endTimed(){
+  isTimed=false;
+  document.getElementById('timedGame').style.display='none';
+  const r=document.getElementById('timedResult'); r.style.display='block';
+  document.getElementById('timedFinalScore').textContent=tScore.c;
+  const acc=tScore.c+tScore.w>0?Math.round((tScore.c/(tScore.c+tScore.w))*100):0;
+  document.getElementById('timedFinalDetail').textContent=`${tScore.c} correct · ${tScore.w} wrong · ${acc}% accuracy`;
+  scheduleSync();
+}
+function resetTimed(){ clearInterval(tInterval); document.getElementById('timedPicker').style.display='block'; document.getElementById('timedGame').style.display='none'; document.getElementById('timedResult').style.display='none'; }
+
+// ── STATS ────────────────────────────────────────
+let sChart=null,tChart=null;
+function renderStats(range,tabEl){
+  document.querySelectorAll('.stats-tab').forEach(t=>t.classList.remove('active')); if(tabEl) tabEl.classList.add('active');
+  const raw=getLog(); const now=Date.now();
+  const cuts={'1D':864e5,'1W':6048e5,'1M':2592e6,'1Y':3154e7};
+  const data=raw.filter(e=>e.ts>=now-(cuts[range]||864e5));
+  const tot=data.length,cor=data.filter(e=>e.correct).length,acc=tot>0?Math.round((cor/tot)*100):0;
+  document.getElementById('statsGrid').innerHTML=`
+    <div class="stat-card"><div class="stat-card-label">Questions</div><div class="stat-card-value">${tot}</div></div>
+    <div class="stat-card"><div class="stat-card-label">Correct</div><div class="stat-card-value" style="color:#4ade80">${cor}</div></div>
+    <div class="stat-card"><div class="stat-card-label">Wrong</div><div class="stat-card-value" style="color:#f87171">${tot-cor}</div></div>
+    <div class="stat-card"><div class="stat-card-label">Accuracy</div><div class="stat-card-value">${acc}%</div></div>`;
+  document.getElementById('statsSignInNote').textContent=currentUser?`Synced to ${currentUser.email}`:'Sign in on the home screen to sync across devices.';
+  const buckets=buildBuckets(data,range);
+  if(sChart) sChart.destroy();
+  sChart=new Chart(document.getElementById('statsChart').getContext('2d'),{
+    type:'line',
+    data:{labels:buckets.map(b=>b.label),datasets:[{label:'Accuracy %',data:buckets.map(b=>b.tot>0?Math.round((b.cor/b.tot)*100):null),borderColor:'#c9a84c',backgroundColor:'rgba(201,168,76,0.1)',tension:0.4,fill:true,spanGaps:true,pointBackgroundColor:'#e8c97a',pointRadius:4}]},
+    options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{min:0,max:100,ticks:{color:'rgba(232,224,208,0.5)',callback:v=>v+'%'},grid:{color:'rgba(255,255,255,0.05)'}},x:{ticks:{color:'rgba(232,224,208,0.5)'},grid:{color:'rgba(255,255,255,0.05)'}}}}
+  });
+  const topics={potOdds:'Pot Odds',ev:'EV',outs:'4-2 Rule',preflop:'Preflop'};
+  const tl=[],td=[],tc=[];
+  Object.entries(topics).forEach(([k,label])=>{
+    const s=data.filter(e=>e.mode===k); const a=s.length>0?Math.round((s.filter(e=>e.correct).length/s.length)*100):0;
+    tl.push(label); td.push(a);
+    tc.push({potOdds:'rgba(96,165,250,0.7)',ev:'rgba(251,191,36,0.7)',outs:'rgba(34,197,94,0.7)',preflop:'rgba(192,132,252,0.7)'}[k]);
+  });
+  if(tChart) tChart.destroy();
+  tChart=new Chart(document.getElementById('topicChart').getContext('2d'),{
+    type:'bar',
+    data:{labels:tl,datasets:[{label:'Accuracy %',data:td,backgroundColor:tc,borderRadius:6}]},
+    options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{min:0,max:100,ticks:{color:'rgba(232,224,208,0.5)',callback:v=>v+'%'},grid:{color:'rgba(255,255,255,0.05)'}},x:{ticks:{color:'rgba(232,224,208,0.5)'},grid:{display:false}}}}
+  });
+}
+
+function buildBuckets(data,range){
+  const now=Date.now();
+  if(range==='1D') return Array.from({length:24},(_,i)=>{ const h=new Date(now); h.setHours(h.getHours()-23+i,0,0,0); const s=h.getTime(); const sub=data.filter(e=>e.ts>=s&&e.ts<s+36e5); return {label:`${h.getHours()}h`,tot:sub.length,cor:sub.filter(e=>e.correct).length}; });
+  if(range==='1W') return Array.from({length:7},(_,i)=>{ const d=new Date(now); d.setDate(d.getDate()-6+i); d.setHours(0,0,0,0); const s=d.getTime(); const sub=data.filter(e=>e.ts>=s&&e.ts<s+864e5); return {label:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()],tot:sub.length,cor:sub.filter(e=>e.correct).length}; });
+  if(range==='1M') return Array.from({length:30},(_,i)=>{ const d=new Date(now); d.setDate(d.getDate()-29+i); d.setHours(0,0,0,0); const s=d.getTime(); const sub=data.filter(e=>e.ts>=s&&e.ts<s+864e5); return {label:`${d.getMonth()+1}/${d.getDate()}`,tot:sub.length,cor:sub.filter(e=>e.correct).length}; });
+  return Array.from({length:12},(_,i)=>{ const d=new Date(now); d.setMonth(d.getMonth()-11+i,1); d.setHours(0,0,0,0); const s=d.getTime(),e=new Date(d.getFullYear(),d.getMonth()+1,1).getTime(); const sub=data.filter(x=>x.ts>=s&&x.ts<e); return {label:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()],tot:sub.length,cor:sub.filter(x=>x.correct).length}; });
+}
+
+// ── RANGE BUILDER ─────────────────────────────────
+let rangeMode='raise',rangeData={};
+function buildRangeMatrix(){
+  const mat=document.getElementById('rangeMatrix'); mat.innerHTML='';
+  RANKS.forEach((r1,i)=>RANKS.forEach((r2,j)=>{
+    const ip=i===j,is=i<j;
+    const key=ip?`${r1}${r1}`:is?`${r1}${r2}s`:`${r2}${r1}o`;
+    const cell=document.createElement('div');
+    cell.className='range-cell'+(ip?' pair':is?' suited':'');
+    cell.textContent=key; cell.dataset.key=key;
+    cell.addEventListener('click',()=>toggleCell(cell,key));
+    cell.addEventListener('mouseenter',e=>{ if(e.buttons===1) toggleCell(cell,key); });
+    mat.appendChild(cell);
+  }));
+}
+function setRangeMode(m){ rangeMode=m; ['raise','call','fold'].forEach(x=>{ const e=document.getElementById('btn'+x.charAt(0).toUpperCase()+x.slice(1)); if(e) e.classList.toggle('active',x===m); }); }
+function toggleCell(cell,key){ if(rangeData[key]===rangeMode){ delete rangeData[key]; cell.className=cell.className.replace(/ sel-\w+/,''); } else{ rangeData[key]=rangeMode; cell.className=cell.className.replace(/ sel-\w+/,'')+` sel-${rangeMode}`; } updateRangeStats(); }
+function clearRange(){ rangeData={}; document.querySelectorAll('.range-cell').forEach(c=>{ c.className=c.className.replace(/ sel-\w+/,''); }); updateRangeStats(); }
+function updateRangeStats(){ let r=0,c=0; Object.entries(rangeData).forEach(([k,v])=>{ const n=k.endsWith('s')?4:(k[0]===k[1]?6:12); if(v==='raise') r+=n; if(v==='call') c+=n; }); const t=r+c,p=((t/1326)*100).toFixed(1); document.getElementById('statRaise').textContent=r; document.getElementById('statCall').textContent=c; document.getElementById('statTotal').textContent=t; document.getElementById('statPct').textContent=p+'%'; document.getElementById('rangePct').textContent=p+'% of hands'; }
+
+function savePreset(){
+  const name=document.getElementById('presetNameInput').value.trim();
+  if(!name){ alert('Enter a name for this preset.'); return; }
+  if(!Object.keys(rangeData).length){ alert('Build a range first!'); return; }
+  const ps=getPresets(); const idx=ps.findIndex(p=>p.name===name);
+  const entry={name,data:{...rangeData},ts:Date.now()};
+  if(idx>=0) ps[idx]=entry; else ps.push(entry);
+  setPresets(ps); document.getElementById('presetNameInput').value='';
+  renderPresets(); scheduleSync();
+  document.getElementById('saveMsg').textContent=`"${name}" saved with ${Object.keys(rangeData).length} hands.`;
+  document.getElementById('saveModal').classList.add('open');
+}
+function loadPreset(name){ const p=getPresets().find(p=>p.name===name); if(!p) return; clearRange(); rangeData={...p.data}; document.querySelectorAll('.range-cell').forEach(cell=>{ const k=cell.dataset.key; if(rangeData[k]) cell.className=cell.className.replace(/ sel-\w+/,'')+` sel-${rangeData[k]}`; }); updateRangeStats(); }
+function deletePreset(name){ if(!confirm(`Delete "${name}"?`)) return; setPresets(getPresets().filter(p=>p.name!==name)); renderPresets(); scheduleSync(); }
+function renderPresets(){
+  const ps=getPresets();
+  const el=document.getElementById('presetControls');
+  if(el) el.innerHTML=ps.length===0?'<span style="color:var(--muted);font-size:13px">No saved presets yet.</span>':ps.map(p=>`<button class="preset-btn" onclick="loadPreset('${p.name}')">${p.name}</button><button class="preset-btn" onclick="deletePreset('${p.name}')" style="color:#f87171;border-color:rgba(248,113,113,0.3);padding:7px 10px">✕</button>`).join('');
+  const sel=document.getElementById('rpPresetSelect');
+  if(sel) sel.innerHTML=ps.length===0?'<option value="">No presets saved</option>':ps.map(p=>`<option value="${p.name}">${p.name}</option>`).join('');
+}
+
+// ── RANGE PRACTICE ────────────────────────────────
+let rpScore={c:0,w:0},rpHand=null,rpRange={};
+function rpLoadPreset(){ const name=document.getElementById('rpPresetSelect').value; const p=getPresets().find(p=>p.name===name); rpRange=p?{...p.data}:{}; rpNextHand(); }
+function rpNextHand(){
+  document.getElementById('rpResult').style.display='none';
+  document.getElementById('rpNextBtn').style.display='none';
+  document.querySelectorAll('.rp-btn').forEach(b=>b.disabled=false);
+  const i=Math.floor(Math.random()*13),j=Math.floor(Math.random()*13);
+  const ip=i===j,is=i<j&&Math.random()>0.4;
+  const key=ip?`${RANKS[i]}${RANKS[i]}`:is?(i<j?`${RANKS[i]}${RANKS[j]}s`:`${RANKS[j]}${RANKS[i]}s`):(i<j?`${RANKS[i]}${RANKS[j]}o`:`${RANKS[j]}${RANKS[i]}o`);
+  const s1=SUITS[Math.floor(Math.random()*4)]; const s2=is?s1:(SUITS.find(x=>x!==s1)||'♠');
+  rpHand={key,action:rpRange[key]||'fold',c1:{rank:RANKS[i],suit:s1},c2:{rank:RANKS[j],suit:s2}};
+  document.getElementById('rpBigCards').innerHTML=[rpHand.c1,rpHand.c2].map(c=>`<div class="big-card ${isRed(c.suit)?'red':'black'}"><div>${c.rank}</div><div style="font-size:18px">${c.suit}</div></div>`).join('');
+  document.getElementById('rpHandLabel').textContent=key+(ip?' (pair)':is?' (suited)':' (offsuit)');
+  document.getElementById('rpScenarioText').textContent=`You are dealt ${key}. Based on your saved range, what is the GTO action?`;
+}
+function rpSubmit(action){
+  const correct=rpRange[rpHand.key]||'fold'; const ok=action===correct;
+  if(ok) rpScore.c++; else rpScore.w++;
+  document.getElementById('rpCorrect').textContent=rpScore.c;
+  document.getElementById('rpWrong').textContent=rpScore.w;
+  const rb=document.getElementById('rpResult'); rb.style.display='inline-flex';
+  rb.className='result-badge '+(ok?'correct-badge':'wrong-badge');
+  rb.textContent=(ok?'✓ Correct! ':'✗ Incorrect. ')+`Range says: ${correct.toUpperCase()}`;
+  document.querySelectorAll('.rp-btn').forEach(b=>b.disabled=true);
+  document.getElementById('rpNextBtn').style.display='inline-flex';
+}
+
+// ── PREFLOP CHARTS ────────────────────────────────
+let pfTab=0;
+const PFC=[
+  {name:'6-max Opens',data:[
+    {pos:'UTG',range:'AA-66, AKo-ATo, KQo-KJo, AKs-A2s, KQs-KTs, QJs-Q9s, JTs-J9s, T9s, 98s, 87s, 76s, 65s',action:'Open 2.5x'},
+    {pos:'HJ',range:'AA-55, AKo-A9o, KQo-KTo, AKs-A2s, KQs-K9s, QJs-Q8s, JTs-J8s, T9s-T8s, 98s-97s, 87s-86s, 76s-75s',action:'Open 2.5x'},
+    {pos:'CO',range:'AA-44, AKo-A8o, KQo-K9o, AKs-A2s, KQs-K8s, QJs-Q7s, JTs-J7s, T9s-T6s, 98s-95s, 87s-84s, 76s-73s',action:'Open 2.5x'},
+    {pos:'BTN',range:'AA-22, nearly all Ax, KXo broadways, all suited hands, all suited connectors',action:'Open 2.2–2.5x'},
+    {pos:'SB',range:'AA-22, wide broadways, all suited aces, suited connectors 54s+',action:'Open 3x vs BB'},
+    {pos:'BB',range:'Defend wide. 3-bet: QQ+, AK + suited wheel aces as bluffs',action:'Defend or 3-bet'},
+  ]},
+  {name:'3-Bet Ranges',data:[
+    {pos:'vs UTG',range:'QQ+, AKs (value). Bluffs: A5s, A4s, 65s, 76s',action:'3-Bet ~3x'},
+    {pos:'vs HJ',range:'JJ+, AQs+, AKo. Bluffs: A5s-A3s, KQs, connectors',action:'3-Bet ~3x'},
+    {pos:'vs CO',range:'TT+, AJs+, AQo+. Bluffs: A4s-A2s, K5s-K2s, 65s-87s',action:'3-Bet ~3x'},
+    {pos:'vs BTN',range:'99+, ATs+, AQo+. Can widen bluffs significantly',action:'3-Bet ~3x IP'},
+    {pos:'SB vs BTN',range:'QQ+, AKs, AKo. Bluffs: A5s, A4s, suited kings',action:'3-Bet ~4x OOP'},
+  ]},
+  {name:'Calling Ranges',data:[
+    {pos:'BTN vs CO',range:'All pairs, broadways, suited connectors 54s+',action:'Wide call'},
+    {pos:'BB vs BTN',range:'Very wide: 22+, most broadways, all suited, connected offsuit',action:'Defend ~45%+'},
+    {pos:'BB vs CO',range:'22+, AXs, KXs, broadway combos, suited connectors 54s+',action:'Defend ~38%'},
+    {pos:'BB vs UTG',range:'22+, AXs, broadways, 76s+ suited connectors',action:'Defend ~28-30%'},
+    {pos:'BTN vs 3-bet',range:'JJ-QQ often call. AQo/AJs call IP. Fold ATo, KQo vs tight range',action:'Position + strength'},
+  ]},
+  {name:'Stack Depth',data:[
+    {pos:'< 20bb',range:'Shove/fold only. Push: 22+, A2+, K7+, Q9+, J9+, T9+',action:'Push/Fold'},
+    {pos:'20-40bb',range:'Open/shove strategy. Tighten call range. No deep post-flop.',action:'Simplified'},
+    {pos:'40-100bb',range:'Standard GTO game. SPR awareness on flop.',action:'Standard'},
+    {pos:'100bb+',range:'Full GTO. Small pairs/SCs gain value with implied odds.',action:'Deep Stack'},
+    {pos:'High Rake',range:'Tighten calling ranges ~10%. Prioritize clear value.',action:'Tighten'},
+  ]},
+];
+function showPreflopCharts(){ showScreen('preflopScreen'); buildPF(); }
+function buildPF(){
+  document.getElementById('preflopTabs').innerHTML=PFC.map((c,i)=>`<div class="preflop-tab ${i===pfTab?'active':''}" onclick="switchPFTab(${i})">${c.name}</div>`).join('');
+  const c=PFC[pfTab];
+  document.getElementById('preflopContent').innerHTML=`<table class="preflop-table"><thead><tr><th>Position</th><th>Range</th><th>Action</th></tr></thead><tbody>`+c.data.map(r=>`<tr><td><span class="hand-tag">${r.pos}</span></td><td style="color:var(--muted);font-size:12px;max-width:360px;line-height:1.6">${r.range}</td><td style="color:#fbbf24;font-weight:600">${r.action}</td></tr>`).join('')+'</tbody></table>';
+}
+function switchPFTab(i){ pfTab=i; buildPF(); }
+
+// ── HELP ──────────────────────────────────────────
+const HELP={
+  potOdds:{title:'Pot Odds',body:`<div class="help-text">Pot odds = minimum equity to profitably call.</div><div class="help-section"><h3>Formula</h3><div class="help-formula">Required Equity = Call ÷ (Pot + Call) × 100</div><div class="help-example">Pot=$100, Call=$50 → 50÷150×100 = 33.3%<br>If your equity > 33.3% → CALL is +EV</div></div><div class="help-section"><h3>Quick Ref</h3><div class="help-formula">1:1 → 50% | 2:1 → 33% | 3:1 → 25% | 4:1 → 20%</div></div>`},
+  ev:{title:'Expected Value',body:`<div class="help-text">EV = average profit/loss over many repetitions.</div><div class="help-section"><h3>Formula</h3><div class="help-formula">EV = (Win% × Win$) − (Lose% × Lose$)</div><div class="help-example">Win $200 @ 60%, Lose $100 @ 40%<br>EV = (0.6×200)−(0.4×100) = 120−40 = +$80</div></div>`},
+  outs:{title:'4-2 Rule',body:`<div class="help-text">Count outs = cards that complete your draw.</div><div class="help-section"><h3>Formulas</h3><div class="help-formula">Flop (2 to come): Outs × 4 ≈ equity %<br>Turn (1 to come): Outs × 2 ≈ equity %</div><div class="help-example">Flush draw = 9 outs → 36% on flop, 18% on turn<br>OESD = 8 outs → 32% on flop<br>Gutshot = 4 outs → 16% on flop</div></div><div class="help-section"><h3>Common Outs</h3><div class="help-formula">FD:9 | OESD:8 | Gutshot:4 | Overcards:6 | FD+OESD:15</div></div>`},
+  preflop:{title:'Preflop Fundamentals',body:`<div class="help-text">Position is the single biggest factor preflop.</div><div class="help-section"><h3>Open Sizing</h3><div class="help-formula">6-max: 2.5x | Full ring: 3x | From SB: 3x</div></div><div class="help-section"><h3>3-Bet Sizing</h3><div class="help-formula">In position: ~3x the open | Out of position: ~3.5–4x</div></div><div class="help-section"><h3>Key Rules</h3><div class="help-formula">Raise or fold — avoid limping<br>Widen range as position improves<br>Use blockers (A4s, A5s) for 3-bet bluffs</div></div>`},
+};
+function openHelp(){ const k=(mode&&MODES[mode])?MODES[mode].hk:'potOdds'; document.getElementById('helpTitle').textContent=HELP[k].title; document.getElementById('helpBody').innerHTML=HELP[k].body; document.getElementById('helpModal').classList.add('open'); }
+function closeHelp(){ document.getElementById('helpModal').classList.remove('open'); }
+document.getElementById('helpModal').addEventListener('click',e=>{ if(e.target===document.getElementById('helpModal')) closeHelp(); });
+
+// ── NAVIGATION ────────────────────────────────────
+const SCREENS=['home','trainer','timedChallenge','statsScreen','rangeBuilder','rangePractice','preflopScreen'];
+function showScreen(id){
+  SCREENS.forEach(s=>{ const el=document.getElementById(s); if(!el) return; el.style.display=s===id?'flex':'none'; if(s===id&&s!=='home') el.style.flexDirection='column'; });
+  if(id==='statsScreen') renderStats('1D',document.querySelector('.stats-tab'));
+  if(id==='rangeBuilder'){ if(!document.getElementById('rangeMatrix').children.length) buildRangeMatrix(); renderPresets(); }
+  if(id==='rangePractice'){ rpScore={c:0,w:0}; renderPresets(); rpLoadPreset(); }
+}
+
+// ── INIT ──────────────────────────────────────────
+SCREENS.forEach(s=>{ const el=document.getElementById(s); if(el) el.style.display='none'; });
+document.getElementById('home').style.display='flex';
+initAuth();
+</script>
+</body>
+</html>
