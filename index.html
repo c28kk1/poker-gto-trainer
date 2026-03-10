@@ -59,7 +59,7 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
 .table-outer{width:100%;max-width:860px;background:var(--rail);border-radius:200px;padding:11px;box-shadow:0 30px 80px rgba(0,0,0,0.8),inset 0 2px 4px rgba(255,255,255,0.1),0 0 0 3px var(--rail-light),0 0 0 6px #3d1f08}
 .table-felt{background:radial-gradient(ellipse at 50% 40%,var(--felt-light) 0%,var(--felt) 40%,var(--felt-dark) 100%);border-radius:180px;height:370px;position:relative;overflow:visible}
 .community-area{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;gap:8px;align-items:center}
-.pot-display{position:absolute;top:calc(50% - 70px);left:50%;transform:translateX(-50%);text-align:center}
+.pot-display{position:absolute;top:12%;left:50%;transform:translateX(-50%);text-align:center;z-index:2}
 .pot-label{font-family:'DM Mono',monospace;font-size:11px;color:rgba(255,255,255,0.5);letter-spacing:2px;text-transform:uppercase}
 .pot-amount{font-family:'Playfair Display',serif;font-size:21px;color:var(--gold-light);text-shadow:0 0 20px rgba(201,168,76,0.4)}
 .card{width:50px;height:72px;background:white;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:17px;box-shadow:0 4px 12px rgba(0,0,0,0.4);animation:cardFlip 0.4s cubic-bezier(0.23,1,0.32,1) both;position:relative;overflow:hidden}
@@ -204,8 +204,21 @@ select:focus{border-color:var(--gold)}
     <div class="mode-card" onclick="showScreen('rangeBuilder')"><div class="mode-icon" style="background:rgba(20,184,166,0.15)">🔥</div><h3>Range Builder</h3><p>Build hand ranges visually. Save presets and practice against them.</p><div class="mode-tag">Tool</div></div>
   </div>
   <div class="auth-banner" id="authBanner">
-    <p id="authBannerText">Sign in with Google to save progress, stats, and ranges across devices.</p>
-    <button class="auth-btn" id="authBannerBtn" onclick="handleAuth()">Sign in with Google</button>
+    <div id="authSignedOut" style="display:flex;align-items:center;gap:10px;flex:1;flex-wrap:wrap">
+      <p style="margin:0;flex:none;font-size:13px;color:var(--muted)">Save progress across devices:</p>
+      <input id="magicEmailInput" type="email" placeholder="your@email.com"
+        style="flex:1;min-width:180px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:7px 12px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;outline:none"
+        onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='var(--border)'"
+        onkeydown="if(event.key==='Enter') sendMagicLink()">
+      <button class="auth-btn" onclick="sendMagicLink()" id="magicSendBtn">Send Login Link</button>
+    </div>
+    <div id="authSignedIn" style="display:none;align-items:center;gap:10px;flex:1;flex-wrap:wrap">
+      <p style="margin:0;font-size:13px;color:var(--muted);flex:1" id="authBannerText"></p>
+      <button class="auth-btn signed-in" onclick="handleSignOut()">Sign Out</button>
+    </div>
+    <div id="authMagicSent" style="display:none;font-size:13px;color:#4ade80;flex:1">
+      ✓ Check your email — click the link to sign in. You can close this tab.
+    </div>
   </div>
 </div>
 
@@ -246,27 +259,56 @@ select:focus{border-color:var(--gold)}
 
 <!-- TIMED CHALLENGE -->
 <div id="timedChallenge" style="display:none;flex-direction:column">
-  <div class="top-bar"><button class="home-btn" onclick="exitTrainer()">← Home</button><span class="mode-label">Timed Challenge</span></div>
-  <div id="timedPicker" style="text-align:center;padding:48px 20px">
-    <div style="font-family:'Playfair Display',serif;font-size:22px;color:var(--gold-light);margin-bottom:10px">Choose your time limit</div>
-    <p style="color:var(--muted);font-size:14px;margin-bottom:10px">Answer as many GTO questions as possible before time runs out.</p>
+  <div class="top-bar"><button class="home-btn" onclick="exitTimed()">← Home</button><span class="mode-label">Timed Challenge</span></div>
+
+  <!-- Step 1: Pick topic -->
+  <div id="timedStep1" style="text-align:center;padding:36px 20px;max-width:700px;margin:0 auto;width:100%">
+    <div style="font-family:'Playfair Display',serif;font-size:22px;color:var(--gold-light);margin-bottom:8px">What do you want to practice?</div>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:24px">Choose a topic, then pick your time limit.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+      <div class="timed-choice-btn" onclick="timedPickTopic('potOdds')"><span>🎯</span>Pot Odds</div>
+      <div class="timed-choice-btn" onclick="timedPickTopic('ev')"><span>📊</span>Expected Value</div>
+      <div class="timed-choice-btn" onclick="timedPickTopic('outs')"><span>🃏</span>4-2 Rule</div>
+      <div class="timed-choice-btn" onclick="timedPickTopic('preflop')"><span>♠️</span>Preflop Decisions</div>
+      <div class="timed-choice-btn" onclick="timedPickTopic('range')"><span>🔥</span>Range Practice</div>
+      <div class="timed-choice-btn" onclick="timedPickTopic('all')" style="border-color:rgba(201,168,76,0.5);background:rgba(201,168,76,0.07)"><span>🎲</span>Everything Mixed</div>
+    </div>
+  </div>
+
+  <!-- Step 2: Pick time -->
+  <div id="timedStep2" style="display:none;text-align:center;padding:36px 20px">
+    <div style="font-family:'Playfair Display',serif;font-size:22px;color:var(--gold-light);margin-bottom:6px">How long?</div>
+    <div style="color:var(--muted);font-size:13px;margin-bottom:6px" id="timedTopicLabel"></div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:24px">Wrong answers add a 2-second penalty.</p>
     <div class="timed-choice">
       <div class="timed-choice-btn" onclick="startTimed(60)"><span>1:00</span>Speed Round</div>
       <div class="timed-choice-btn" onclick="startTimed(150)"><span>2:30</span>Standard</div>
       <div class="timed-choice-btn" onclick="startTimed(300)"><span>5:00</span>Extended</div>
     </div>
+    <button class="home-btn" style="margin-top:22px" onclick="document.getElementById('timedStep1').style.display='block';document.getElementById('timedStep2').style.display='none'">← Back</button>
   </div>
+
+  <!-- Game area -->
   <div id="timedGame" style="display:none;flex-direction:column">
     <div class="timer-bar">
       <div class="timer-display" id="timerDisplay">0:00</div>
       <div class="timer-progress"><div class="timer-fill" id="timerFill" style="width:100%"></div></div>
       <div class="timed-score">✓ <span id="timedCorrect">0</span> &nbsp; ✗ <span id="timedWrong">0</span></div>
     </div>
+    <!-- penalty overlay -->
+    <div id="penaltyOverlay" style="display:none;position:fixed;inset:0;background:rgba(239,68,68,0.18);z-index:50;pointer-events:all;align-items:center;justify-content:center">
+      <div style="font-family:'Playfair Display',serif;font-size:38px;color:#f87171;text-shadow:0 0 30px rgba(248,113,113,0.6)">+2s Penalty</div>
+    </div>
     <div class="table-wrap"><div class="table-outer"><div class="table-felt" id="tTableFelt">
       <div class="pot-display"><div class="pot-label">Pot</div><div class="pot-amount" id="tPotDisplay"></div></div>
       <div class="community-area" id="tCommunityArea"></div>
       <div id="tSeatsContainer"></div>
     </div></div></div>
+    <!-- range practice in timed mode -->
+    <div id="tRangeArea" style="display:none;text-align:center;padding:10px 20px">
+      <div class="big-cards" id="tRpBigCards"></div>
+      <div style="color:var(--muted);font-size:13px;margin-bottom:4px" id="tRpHandLabel"></div>
+    </div>
     <div class="question-panel">
       <div class="scenario-box">
         <div class="scenario-header"><div class="scenario-tag" id="tScenarioTag"></div></div>
@@ -275,16 +317,22 @@ select:focus{border-color:var(--gold)}
       </div>
       <div class="answer-area" id="tAnswerArea">
         <input class="answer-input" id="tAnswerInput" type="number" step="0.1" placeholder="Enter answer…" onkeydown="if(event.key==='Enter') submitTimedAnswer()">
-        <button class="submit-btn" onclick="submitTimedAnswer()">Submit</button>
+        <button class="submit-btn" id="tSubmitBtn" onclick="submitTimedAnswer()">Submit</button>
         <div class="result-badge" id="tResultBadge"></div>
       </div>
     </div>
   </div>
+
+  <!-- Results -->
   <div class="timed-result-wrap" id="timedResult">
     <div style="color:var(--muted);font-family:'DM Mono',monospace;font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-bottom:8px">Final Score</div>
     <div class="timed-final-score" id="timedFinalScore">0</div>
     <div style="color:var(--muted);margin-top:6px;font-size:14px" id="timedFinalDetail"></div>
-    <button class="submit-btn" style="margin-top:18px" onclick="resetTimed()">Try Again</button>
+    <div style="color:var(--gold);margin-top:4px;font-size:13px;font-family:'DM Mono',monospace" id="timedFinalRecord"></div>
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:18px;flex-wrap:wrap">
+      <button class="submit-btn" onclick="resetTimedToStep2()">Same Topic & Time</button>
+      <button class="home-btn" onclick="resetTimedFull()">Change Topic</button>
+    </div>
   </div>
 </div>
 
@@ -301,6 +349,7 @@ select:focus{border-color:var(--gold)}
     <div class="stats-grid" id="statsGrid"></div>
     <div class="chart-box"><h3>Accuracy Over Time</h3><canvas id="statsChart" height="200"></canvas></div>
     <div class="chart-box"><h3>Accuracy by Topic</h3><canvas id="topicChart" height="160"></canvas></div>
+    <div class="chart-box" id="timedRecordsBox"><h3>🏆 Timed Challenge Records</h3><div id="timedRecordsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:4px"></div></div>
     <div style="color:var(--muted);font-size:13px;margin-top:4px;text-align:center" id="statsSignInNote"></div>
   </div>
 </div>
@@ -420,13 +469,52 @@ async function initAuth(){
     sb.auth.onAuthStateChange((_,session)=>{ if(session?.user) onSignIn(session.user); else onSignOut(); });
   }catch(e){}
 }
-async function handleAuth(){
-  if(currentUser){ await sb?.auth.signOut(); return; }
-  if(!sb||SUPABASE_URL.includes('YOUR_')){ alert('Supabase not configured yet.\nFollow the GitHub+Supabase setup guide, add your URL and key, then upload to GitHub Pages.'); return; }
-  await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.href}});
+
+async function sendMagicLink(){
+  const email=document.getElementById('magicEmailInput').value.trim();
+  if(!email||!email.includes('@')){ alert('Please enter a valid email address.'); return; }
+  if(!sb||SUPABASE_URL.includes('YOUR_')){
+    alert('Supabase not configured yet.\nAdd your Supabase URL and anon key to the top of the script, then upload to GitHub Pages.');
+    return;
+  }
+  const btn=document.getElementById('magicSendBtn');
+  btn.textContent='Sending…'; btn.disabled=true;
+  try{
+    const {error}=await sb.auth.signInWithOtp({
+      email,
+      options:{ emailRedirectTo: window.location.href }
+    });
+    if(error) throw error;
+    document.getElementById('authSignedOut').style.display='none';
+    document.getElementById('authMagicSent').style.display='block';
+  }catch(e){
+    alert('Could not send link: '+e.message);
+    btn.textContent='Send Login Link'; btn.disabled=false;
+  }
 }
-function onSignIn(u){ currentUser=u; document.getElementById('authBannerText').textContent=`Signed in as ${u.email}`; const b=document.getElementById('authBannerBtn'); b.textContent='Sign Out'; b.className='auth-btn signed-in'; loadRemoteData(); }
-function onSignOut(){ currentUser=null; document.getElementById('authBannerText').textContent='Sign in with Google to save progress across devices.'; document.getElementById('authBannerBtn').className='auth-btn'; document.getElementById('authBannerBtn').textContent='Sign in with Google'; }
+
+async function handleSignOut(){
+  await sb?.auth.signOut();
+}
+
+function onSignIn(u){
+  currentUser=u;
+  document.getElementById('authSignedOut').style.display='none';
+  document.getElementById('authMagicSent').style.display='none';
+  document.getElementById('authSignedIn').style.display='flex';
+  document.getElementById('authBannerText').textContent=`✓ Signed in as ${u.email}`;
+  loadRemoteData();
+}
+
+function onSignOut(){
+  currentUser=null;
+  document.getElementById('authSignedIn').style.display='none';
+  document.getElementById('authMagicSent').style.display='none';
+  document.getElementById('authSignedOut').style.display='flex';
+  document.getElementById('magicEmailInput').value='';
+  document.getElementById('magicSendBtn').textContent='Send Login Link';
+  document.getElementById('magicSendBtn').disabled=false;
+}
 
 // ── LOCAL STORAGE ───────────────────────────────
 function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
@@ -541,8 +629,8 @@ function genPotOdds(){
   const ri=1+Math.floor(Math.random()*4);
   const acts=[1,2,3,4].map(i=>i===ri?{cls:'action-raise',label:'Raise',amount:call}:{cls:'action-fold',label:'Fold'});
   buildTable([rnd(),rnd()],[rnd(),rnd(),rnd()],pot,{numOpp:4,dealerIdx:1,actions:acts},pfx());
-  setQ('Pot Odds',`Villain raises to $${pot+call} total (you must call $${call}). The pot before their raise was $${pot}. What minimum equity % do you need to profitably call?`,
-    [{label:'Pot Size',val:'$'+pot},{label:'Call Amount',val:'$'+call},{label:'Pot If You Call',val:'$'+(pot+call)}],'Enter % e.g. 33.3');
+  setQ('Pot Odds',`Villain raises $${call} into a $${pot} pot. What minimum equity % do you need to profitably call?`,
+    [{label:'Pot (y)',val:'$'+pot},{label:'Call (x)',val:'$'+call}],'Enter % e.g. 33.3');
 }
 
 function genEV(){
@@ -563,8 +651,8 @@ function genOuts(){
   const acts=[{cls:'action-check',label:'Check'},{cls:'action-check',label:'Check'},{cls:'action-bet',label:'Bet',amount:20}];
   buildTable(h.hero,h.board,0,{numOpp:3,dealerIdx:3,actions:acts},pfx());
   setQ(`4-2 Rule · ${str.charAt(0).toUpperCase()+str.slice(1)}`,
-    `Look at YOUR hand and the board. You have a ${h.draw} on the ${str}. Using the 4-2 rule, what is your approximate equity %?`,
-    [{label:'Your Draw',val:h.draw},{label:'Outs',val:h.outs+''},{label:'Multiplier',val:'×'+mult}],'Enter % e.g. 36');
+    `You have a ${h.draw} on the ${str}. Using the 4-2 rule, what is your approximate equity %?`,
+    [{label:'Your Draw',val:h.draw}],'Enter % e.g. 36');
 }
 
 const PF_SC=[
@@ -624,6 +712,7 @@ function newQ(){
   const ai=document.getElementById(p+'answerInput'); if(ai){ ai.value=''; ai.style.display=''; }
   const sb2=document.getElementById(p+'submitBtn'); if(sb2) sb2.style.display='';
   const old=document.getElementById(p+'pfBtns'); if(old) old.remove();
+  if(mode==='range'){ newTimedRangePractice(); return; }
   MODES[mode].gen();
 }
 
@@ -667,21 +756,41 @@ function log(m,ok){ addLog({mode:m,correct:ok,ts:Date.now()}); scheduleSync(); }
 
 // ── TIMED CHALLENGE ──────────────────────────────
 let tInterval=null,tLeft=0,tTotal=0,tScore={c:0,w:0};
+let timedTopic='all',timedSecs=60,tPenaltyActive=false,tRpHand=null,tRpRange={};
+const TOPIC_LABELS={potOdds:'Pot Odds',ev:'Expected Value',outs:'4-2 Rule',preflop:'Preflop Decisions',range:'Range Practice',all:'Everything Mixed'};
+
+function timedPickTopic(topic){
+  timedTopic=topic;
+  document.getElementById('timedStep1').style.display='none';
+  document.getElementById('timedStep2').style.display='block';
+  document.getElementById('timedTopicLabel').textContent='Topic: '+TOPIC_LABELS[topic];
+}
 
 function startTimed(secs){
-  tLeft=secs; tTotal=secs; tScore={c:0,w:0};
-  document.getElementById('timedPicker').style.display='none';
+  timedSecs=secs; tLeft=secs; tTotal=secs; tScore={c:0,w:0}; tPenaltyActive=false;
+  document.getElementById('timedStep2').style.display='none';
   document.getElementById('timedResult').style.display='none';
-  document.getElementById('timedGame').style.display='flex';
-  document.getElementById('timedGame').style.flexDirection='column';
+  const g=document.getElementById('timedGame');
+  g.style.display='flex'; g.style.flexDirection='column';
   ['timedCorrect','timedWrong'].forEach(id=>document.getElementById(id).textContent='0');
   isTimed=true;
-  mode=['potOdds','ev','outs','preflop'][Math.floor(Math.random()*4)];
-  newQ(); tick(); tInterval=setInterval(tick,1000);
+  if(timedTopic==='range'||timedTopic==='all'){
+    const ps=getPresets(); tRpRange=ps.length>0?{...ps[0].data}:{};
+  }
+  pickTimedMode(); newQ(); tick(); tInterval=setInterval(tick,1000);
+}
+
+function pickTimedMode(){
+  if(timedTopic==='all'){
+    const ps=getPresets();
+    const pool=ps.length>0?['potOdds','ev','outs','preflop','range']:['potOdds','ev','outs','preflop'];
+    mode=pool[Math.floor(Math.random()*pool.length)];
+    if(mode==='range'&&ps.length>0) tRpRange={...ps[0].data};
+  } else { mode=timedTopic; }
 }
 
 function tick(){
-  const d=document.getElementById('timerDisplay'); const f=document.getElementById('timerFill');
+  const d=document.getElementById('timerDisplay'),f=document.getElementById('timerFill');
   if(!d) return;
   const m=Math.floor(tLeft/60),s=tLeft%60;
   d.textContent=`${m}:${s.toString().padStart(2,'0')}`;
@@ -691,36 +800,91 @@ function tick(){
 }
 
 function submitTimedAnswer(){
+  if(tPenaltyActive) return;
   const v=parseFloat(document.getElementById('tAnswerInput').value); if(isNaN(v)) return;
   processT(Math.abs(v-ans)<=5);
 }
-function submitTPF(idx){ processT(idx===ans); document.querySelectorAll('#tpfBtns button').forEach(b=>b.disabled=true); }
+function submitTPF(idx){ if(tPenaltyActive) return; processT(idx===ans); document.querySelectorAll('#tpfBtns button').forEach(b=>b.disabled=true); }
+function submitTRP(action){ if(tPenaltyActive||!tRpHand) return; const correct=tRpRange[tRpHand.key]||'fold'; processT(action===correct); document.querySelectorAll('#tRpBtns button').forEach(b=>b.disabled=true); }
 
 function processT(ok){
-  if(ok) tScore.c++; else tScore.w++;
+  if(ok){ tScore.c++; }
+  else{
+    tScore.w++;
+    tPenaltyActive=true;
+    const ov=document.getElementById('penaltyOverlay'); ov.style.display='flex';
+    const ai=document.getElementById('tAnswerInput'); if(ai) ai.disabled=true;
+    const sb2=document.getElementById('tSubmitBtn'); if(sb2) sb2.disabled=true;
+    setTimeout(()=>{ ov.style.display='none'; tPenaltyActive=false; if(ai) ai.disabled=false; if(sb2) sb2.disabled=false; },2000);
+  }
   document.getElementById('timedCorrect').textContent=tScore.c;
   document.getElementById('timedWrong').textContent=tScore.w;
   log(mode,ok); showRes(ok,'','t');
+  const delay=ok?500:2600;
   setTimeout(()=>{
-    document.getElementById('tResultBadge').style.display='none';
-    mode=['potOdds','ev','outs','preflop'][Math.floor(Math.random()*4)];
+    const rb=document.getElementById('tResultBadge'); if(rb) rb.style.display='none';
+    pickTimedMode();
     const ai=document.getElementById('tAnswerInput'); if(ai){ ai.value=''; ai.style.display=''; }
     const sb2=document.getElementById('tSubmitBtn'); if(sb2) sb2.style.display='';
-    const old=document.getElementById('tpfBtns'); if(old) old.remove();
+    ['tpfBtns','tRpBtns'].forEach(id=>{ const e=document.getElementById(id); if(e) e.remove(); });
+    // restore table visibility for non-range modes
+    const ta=document.querySelector('#tTableFelt')?.parentElement?.parentElement;
+    const ra=document.getElementById('tRangeArea');
+    if(mode==='range'){ if(ta) ta.style.display='none'; if(ra) ra.style.display='block'; }
+    else{ if(ta) ta.style.display=''; if(ra) ra.style.display='none'; }
     newQ();
-  },600);
+  },delay);
+}
+
+function newTimedRangePractice(){
+  const ra=document.getElementById('tRangeArea');
+  const ta=document.querySelector('#tTableFelt')?.parentElement?.parentElement;
+  if(ra) ra.style.display='block'; if(ta) ta.style.display='none';
+  const i=Math.floor(Math.random()*13),j=Math.floor(Math.random()*13);
+  const ip=i===j,is=i<j&&Math.random()>0.4;
+  const key=ip?`${RANKS[i]}${RANKS[i]}`:is?(i<j?`${RANKS[i]}${RANKS[j]}s`:`${RANKS[j]}${RANKS[i]}s`):(i<j?`${RANKS[i]}${RANKS[j]}o`:`${RANKS[j]}${RANKS[i]}o`);
+  const s1=SUITS[Math.floor(Math.random()*4)],s2=is?s1:(SUITS.find(x=>x!==s1)||'♠');
+  tRpHand={key,c1:{rank:RANKS[i],suit:s1},c2:{rank:RANKS[j],suit:s2}};
+  document.getElementById('tRpBigCards').innerHTML=[tRpHand.c1,tRpHand.c2].map(c=>`<div class="big-card ${isRed(c.suit)?'red':'black'}"><div>${c.rank}</div><div style="font-size:18px">${c.suit}</div></div>`).join('');
+  document.getElementById('tRpHandLabel').textContent=key+(ip?' (pair)':is?' (suited)':' (offsuit)');
+  const st=document.getElementById('tScenarioTag'); if(st) st.textContent='Range Practice';
+  const sx=document.getElementById('tScenarioText'); if(sx) sx.textContent=`You are dealt ${key}. Based on your range, what is the correct action?`;
+  const sn=document.getElementById('tScenarioNumbers'); if(sn) sn.innerHTML='';
+  const aa=document.getElementById('tAnswerArea');
+  if(aa){
+    const ai=aa.querySelector('.answer-input'); if(ai) ai.style.display='none';
+    const sb2=aa.querySelector('#tSubmitBtn'); if(sb2) sb2.style.display='none';
+    const old=document.getElementById('tRpBtns'); if(old) old.remove();
+    const div=document.createElement('div');
+    div.id='tRpBtns'; div.style.cssText='display:flex;gap:9px;flex-wrap:wrap;flex:1';
+    div.innerHTML=`<button class="rp-btn rp-raise" onclick="submitTRP('raise')">🟡 Raise</button><button class="rp-btn rp-call" onclick="submitTRP('call')">🔵 Call</button><button class="rp-btn rp-fold" onclick="submitTRP('fold')">🔴 Fold</button>`;
+    const rb=document.getElementById('tResultBadge');
+    if(rb) aa.insertBefore(div,rb); else aa.appendChild(div);
+  }
 }
 
 function endTimed(){
   isTimed=false;
+  const ta=document.querySelector('#tTableFelt')?.parentElement?.parentElement; if(ta) ta.style.display='';
+  const ra=document.getElementById('tRangeArea'); if(ra) ra.style.display='none';
   document.getElementById('timedGame').style.display='none';
+  document.getElementById('penaltyOverlay').style.display='none';
   const r=document.getElementById('timedResult'); r.style.display='block';
   document.getElementById('timedFinalScore').textContent=tScore.c;
   const acc=tScore.c+tScore.w>0?Math.round((tScore.c/(tScore.c+tScore.w))*100):0;
-  document.getElementById('timedFinalDetail').textContent=`${tScore.c} correct · ${tScore.w} wrong · ${acc}% accuracy`;
+  const tl=timedSecs===60?'1 min':timedSecs===150?'2.5 min':'5 min';
+  document.getElementById('timedFinalDetail').textContent=`${tScore.c} correct · ${tScore.w} wrong · ${acc}% · ${tl}`;
+  const recKey=`tr_${timedTopic}_${timedSecs}`;
+  const prev=parseInt(localStorage.getItem(recKey)||'0');
+  if(tScore.c>prev){ localStorage.setItem(recKey,tScore.c); document.getElementById('timedFinalRecord').textContent=`🏆 New Record for ${TOPIC_LABELS[timedTopic]} ${tl}!`; }
+  else if(prev>0){ document.getElementById('timedFinalRecord').textContent=`Record: ${prev} correct`; }
+  else{ document.getElementById('timedFinalRecord').textContent=''; }
+  addLog({mode:'timed_'+timedTopic,correct:true,score:tScore.c,secs:timedSecs,ts:Date.now()});
   scheduleSync();
 }
-function resetTimed(){ clearInterval(tInterval); document.getElementById('timedPicker').style.display='block'; document.getElementById('timedGame').style.display='none'; document.getElementById('timedResult').style.display='none'; }
+function resetTimedToStep2(){ clearInterval(tInterval); document.getElementById('timedResult').style.display='none'; document.getElementById('timedStep2').style.display='block'; }
+function resetTimedFull(){ clearInterval(tInterval); document.getElementById('timedResult').style.display='none'; document.getElementById('timedStep1').style.display='block'; document.getElementById('timedStep2').style.display='none'; }
+function exitTimed(){ clearInterval(tInterval); isTimed=false; ['timedGame','penaltyOverlay'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';}); document.getElementById('timedResult').style.display='none'; document.getElementById('timedStep1').style.display='block'; document.getElementById('timedStep2').style.display='none'; showScreen('home'); }
 
 // ── STATS ────────────────────────────────────────
 let sChart=null,tChart=null;
@@ -736,6 +900,19 @@ function renderStats(range,tabEl){
     <div class="stat-card"><div class="stat-card-label">Wrong</div><div class="stat-card-value" style="color:#f87171">${tot-cor}</div></div>
     <div class="stat-card"><div class="stat-card-label">Accuracy</div><div class="stat-card-value">${acc}%</div></div>`;
   document.getElementById('statsSignInNote').textContent=currentUser?`Synced to ${currentUser.email}`:'Sign in on the home screen to sync across devices.';
+
+  // Timed records
+  const topics2={potOdds:'Pot Odds',ev:'EV',outs:'4-2 Rule',preflop:'Preflop',range:'Range',all:'Everything'};
+  const times=[60,150,300]; const timeLabels={60:'1 min',150:'2.5 min',300:'5 min'};
+  let recHTML='';
+  Object.entries(topics2).forEach(([k,label])=>{
+    times.forEach(s=>{
+      const rec=parseInt(localStorage.getItem(`tr_${k}_${s}`)||'0');
+      if(rec>0) recHTML+=`<div class="stat-card"><div class="stat-card-label">${label} · ${timeLabels[s]}</div><div class="stat-card-value" style="color:var(--gold-light)">${rec}</div><div style="font-size:11px;color:var(--muted);margin-top:2px">best correct</div></div>`;
+    });
+  });
+  const rg=document.getElementById('timedRecordsGrid');
+  if(rg) rg.innerHTML=recHTML||'<div style="color:var(--muted);font-size:13px;padding:8px">No timed records yet. Complete a timed challenge to set your first record!</div>';
   const buckets=buildBuckets(data,range);
   if(sChart) sChart.destroy();
   sChart=new Chart(document.getElementById('statsChart').getContext('2d'),{
